@@ -328,6 +328,8 @@ mark { background: #ffff00; color: #000; }
   <div class="desk-icon" data-open="calendar"><div class="ic">📅</div><div class="lbl">聊天记录日历</div></div>
   <div class="desk-icon" data-open="search"><div class="ic">🔍</div><div class="lbl">查找聊天记录</div></div>
   <div class="desk-icon" data-open="about"><div class="ic">🖥️</div><div class="lbl">我的电脑</div></div>
+  <div class="desk-icon" data-open="hero"><div class="ic">📀</div><div class="lbl">豪杰超级解霸</div></div>
+  <div class="desk-icon" data-open="ie"><div class="ic"><span style="display:inline-block;width:34px;height:34px;border-radius:50%;background:#eaf4ff;color:#1368e8;font-weight:900;font-style:italic;font-family:Georgia,serif;line-height:34px;font-size:24px;box-shadow:0 1px 3px rgba(0,0,0,.5);">e</span></div><div class="lbl">Internet Explorer</div></div>
 </div>
 
 <div id="startMenu">
@@ -338,6 +340,8 @@ mark { background: #ffff00; color: #000; }
       <div class="sm-item" data-open="calendar"><span class="smi">📅</span><span><b>聊天记录日历索引</b><br><small style="color:#666">按日期查看聊天</small></span></div>
       <div class="sm-item" data-open="search"><span class="smi">🔍</span><span><b>全局搜索聊天记录</b><br><small style="color:#666">查找关键词</small></span></div>
       <div class="sm-sep"></div>
+      <div class="sm-item" data-open="hero"><span class="smi">📀</span><span><b>豪杰超级解霸</b><br><small style="color:#666">音乐与 VCD 播放器</small></span></div>
+      <div class="sm-item" data-open="ie"><span class="smi" style="color:#1368e8;font-style:italic;font-family:Georgia,serif;">e</span><span><b>Internet Explorer</b><br><small style="color:#666">浏览网页与 B 站收藏</small></span></div>
       <div class="sm-item" id="smPlayMusic"><span class="smi" style="font-size:22px;font-weight:bold;">♪</span><span>播放经典开机音乐</span></div>
       <div class="sm-item" data-open="about"><span class="smi">ℹ️</span><span>关于本机 / 珊瑚虫</span></div>
     </div>
@@ -356,6 +360,7 @@ mark { background: #ffff00; color: #000; }
 
 <div id="taskbar">
   <button id="startBtn">🍃 <span style="margin-left:2px">开始</span></button>
+  <button title="启动 Internet Explorer" style="height:30px;padding:0 7px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:3px;color:#fff;font-weight:900;font-style:italic;font-family:Georgia,serif;font-size:18px;cursor:pointer;margin-left:4px;" onclick="if(window.RetroApps)window.RetroApps.openIE();">e</button>
   <div id="taskBtns"></div>
   <div id="tray">
     <span class="tray-ico" id="trayQQ" title="珊瑚虫QQ">🐧</span>
@@ -486,12 +491,14 @@ mark { background: #ffff00; color: #000; }
 })();
 </script>
 
-<link rel="stylesheet" href="game.css?v=1798065656">
-<script src="game_data.js?v=1798065656"></script>
-<script src="game.js?v=1798065656"></script>
-<script src="bonus_ui.js?v=1798065656"></script>
-<script>window.PAGES_VER="1798065656";</script>
-<script src="boot_pages.js?v=1798065656"></script>
+<link rel="stylesheet" href="game.css?v=1798066778">
+<link rel="stylesheet" href="retro_apps.css?v=1798066778">
+<script src="game_data.js?v=1798066778"></script>
+<script src="game.js?v=1798066778"></script>
+<script src="bonus_ui.js?v=1798066778"></script>
+<script src="retro_apps.js?v=1798066778"></script>
+<script>window.PAGES_VER="1798066778";</script>
+<script src="boot_pages.js?v=1798066778"></script>
 <script>
 (function() {
   function bind(id) {

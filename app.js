@@ -1075,6 +1075,8 @@ function handleOpenAction(k) {
   else if (k === "calendar") openCalendar();
   else if (k === "search") openSearch();
   else if (k === "about") openAbout();
+  else if (k === "hero" && window.RetroApps) window.RetroApps.openHero();
+  else if (k === "ie" && window.RetroApps) window.RetroApps.openIE();
 }
 document.querySelectorAll("[data-open]").forEach(function(el) {
   if (el.classList.contains("desk-icon")) {
@@ -1141,6 +1143,7 @@ function bootCoralQQ() {
   }
 }
 window.bootCoralQQ = bootCoralQQ;
+window.XPWindowManager = { create: createWindow, close: closeWin, focus: focusWin };
 window.refreshGameWeeks = function() {
   indexConvs();
   if (openWins["calendar"]) closeWin("calendar");

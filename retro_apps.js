@@ -1,0 +1,526 @@
+/* 雨林木风 XP 附加怀旧应用：豪杰超级解霸 3000 + Internet Explorer 6 */
+(function() {
+  "use strict";
+
+  function esc(s) {
+    s = String(s == null ? "" : s);
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function pad2(x) { x = Math.max(0, Math.floor(x || 0)); return (x < 10 ? "0" : "") + x; }
+  function fmtTime(sec) { return pad2(Math.floor(sec / 60)) + ":" + pad2(Math.floor(sec % 60)); }
+
+  function mediaData() {
+    if (window.CHAT_DATA && window.CHAT_DATA.musicTracks) return window.CHAT_DATA;
+    if (window.RETRO_MEDIA_DATA) return window.RETRO_MEDIA_DATA;
+    return { musicTracks: [], biliFavorites: [] };
+  }
+
+  function createWin(opt) {
+    if (window.XPWindowManager && window.XPWindowManager.create) return window.XPWindowManager.create(opt);
+    return null;
+  }
+
+  /* ==================== 豪杰超级解霸 3000 ==================== */
+  function openHero() {
+    var data = mediaData();
+    var tracks = (data.musicTracks || []).slice();
+    var body = document.createElement("div");
+    body.className = "hero-body";
+
+    if (!tracks.length) {
+      body.innerHTML = '<div style="color:#ffcf4a;padding:30px;text-align:center;">暂未载入音乐歌单数据（本地请确认 media_data.js 已加载）</div>';
+      createWin({ id: "hero", title: "豪杰超级解霸 3000", icon: "📀", width: 480, height: 300, body: body });
+      return;
+    }
+
+    body.innerHTML =
+      '<div class="hero-banner"><div class="hero-logo">豪杰超级解霸<small>HERO SUPER VCD PLAYER 3000 · YLMF</small></div><div class="hero-cd" id="heroCD"></div></div>' +
+      '<div class="hero-screen">' +
+        '<div class="hero-lcd-top"><span id="heroTrkLabel">TRK 01/' + pad2(tracks.length) + '</span><span><i class="hero-led-dot" id="heroLed"></i><span id="heroStateTxt">就绪</span></span></div>' +
+        '<div class="hero-marquee-wrap"><span class="hero-marquee" id="heroMarq"></span></div>' +
+        '<div class="hero-artist" id="heroArtist"></div>' +
+        '<div class="hero-lcd-bottom"><div class="hero-time"><span id="heroCurT">00:00</span><small>/ <span id="heroTotT">00:00</span></small></div><canvas class="hero-eq" id="heroEQ" width="180" height="34"></canvas></div>' +
+      '</div>' +
+      '<input type="range" class="hero-seek" id="heroSeek" min="0" max="1000" value="0" title="播放进度拖动">'
+      + '<div class="hero-vol-row"><span>🔊 音量</span><input type="range" class="hero-vol" id="heroVol" min="0" max="100" value="80"><span id="heroVolTxt" style="width:30px;text-align:right;">80</span></div>' +
+      '<div class="hero-pad">' +
+        '<button class="hero-btn" id="hPrev" title="上一首"><span class="bic">⏮</span>上一曲</button>' +
+        '<button class="hero-btn accent" id="hPlay" title="播放"><span class="bic">▶</span>播放</button>' +
+        '<button class="hero-btn" id="hPause" title="暂停"><span class="bic">⏸</span>暂停</button>' +
+        '<button class="hero-btn" id="hStop" title="停止"><span class="bic">■</span>停止</button>' +
+        '<button class="hero-btn" id="hNext" title="下一首"><span class="bic">⏭</span>下一曲</button>' +
+        '<button class="hero-btn" id="hListT" title="显示或隐藏曲目清单"><span class="bic">☰</span>曲库</button>' +
+      '</div>' +
+      '<div class="hero-vol-row" style="justify-content:space-between;margin-top:-2px;">' +
+        '<button class="xp-btn" id="hLoop" style="font-size:11px;padding:2px 10px;">循环：列表循环</button>' +
+        '<button class="xp-btn" id="hMute" style="font-size:11px;padding:2px 10px;">静音：关</button>' +
+        '<span style="color:#9fb1c4;font-size:11px;">双击条目播放 · 点 ▶ 立即响</span>' +
+      '</div>' +
+      '<div class="hero-list-wrap" id="heroListWrap"></div>';
+
+    var audio = document.createElement("audio");
+    audio.preload = "auto";
+    audio.volume = 0.8;
+    body.appendChild(audio);
+
+    var curIdx = 0, loopMode = "list", seeking = false, eqRAF = null, bars = [];
+    for (var b = 0; b < 26; b++) bars.push(2 + Math.random() * 4);
+
+    var listWrap = body.querySelector("#heroListWrap");
+    function renderList() {
+      listWrap.innerHTML = tracks.map(function(t, i) {
+        var durStr = t.durStr || "";
+        return '<div class="hero-trk' + (i === curIdx ? " on" : "") + '" data-ti="' + i + '">' +
+          '<span class="tno">' + (i === curIdx && !audio.paused ? "▶" : pad2(i + 1)) + '</span>' +
+          '<span class="tt">' + esc(t.title) + (durStr ? ' <span style="color:#7dc992;font-size:10px;">(' + durStr + ')</span>' : "") + '</span>' +
+          '<span class="tsrc">' + esc(t.source || "B站") + '</span></div>';
+      }).join("");
+      var rows = listWrap.querySelectorAll(".hero-trk");
+      for (var r = 0; r < rows.length; r++) {
+        rows[r].addEventListener("click", function() {
+          var ti = parseInt(this.getAttribute("data-ti"), 10);
+          if (ti === curIdx && !audio.paused) audio.pause();
+          else if (ti === curIdx && audio.currentTime > 0 && audio.paused && audio.src) audio.play();
+          else playTrack(ti, true);
+        });
+        rows[r].addEventListener("dblclick", function() { playTrack(parseInt(this.getAttribute("data-ti"), 10), true); });
+      }
+      var onRow = listWrap.querySelector(".hero-trk.on");
+      if (onRow) { try { onRow.scrollIntoView({ block: "nearest" }); } catch (e) {} }
+    }
+
+    function updateLCD() {
+      var t = tracks[curIdx] || {};
+      body.querySelector("#heroTrkLabel").textContent = "TRK " + pad2(curIdx + 1) + "/" + pad2(tracks.length);
+      var marq = (t.title || "") + "   -   " + (t.artist || "") + "      ★      ";
+      body.querySelector("#heroMarq").textContent = marq + marq;
+      body.querySelector("#heroArtist").textContent = (t.artist || "") + "  ｜  " + (t.note || "");
+      body.querySelector("#heroCurT").textContent = fmtTime(audio.currentTime || 0);
+      var tot = (audio.duration && isFinite(audio.duration)) ? audio.duration : (t.durSec || 0);
+      body.querySelector("#heroTotT").textContent = tot ? fmtTime(tot) : "--:--";
+      body.querySelector("#heroCD").className = "hero-cd" + (!audio.paused ? " spinning" : "");
+    }
+
+    function playTrack(i, autoplay) {
+      curIdx = ((i % tracks.length) + tracks.length) % tracks.length;
+      var t = tracks[curIdx];
+      audio.src = t.url;
+      audio.load();
+      updateLCD();
+      renderList();
+      if (autoplay !== false) {
+        tryPauseBootMusic();
+        var p = audio.play();
+        if (p && p.catch) p.catch(function() { setState("pause", "点 ▶ 播放"); });
+      }
+    }
+
+    function setState(ledCls, txt) {
+      body.querySelector("#heroLed").className = "hero-led-dot" + (ledCls ? " " + ledCls : "");
+      body.querySelector("#heroStateTxt").textContent = txt;
+      updateLCD();
+    }
+
+    function tryPauseBootMusic() {
+      var ba = document.getElementById("bootMusicAudio");
+      if (ba && !ba.paused) { try { ba.pause(); } catch (e) {} }
+    }
+
+    audio.addEventListener("play", function() { setState("play", "播放中"); renderList(); startEQ(); });
+    audio.addEventListener("pause", function() { setState("pause", "已暂停"); renderList(); });
+    audio.addEventListener("playing", function() { setState("play", "播放中"); });
+    audio.addEventListener("loadedmetadata", function() {
+      var t = tracks[curIdx];
+      if (t && audio.duration && isFinite(audio.duration)) {
+        t.durSec = audio.duration; t.durStr = fmtTime(audio.duration);
+      }
+      updateLCD(); renderList();
+    });
+    audio.addEventListener("timeupdate", function() {
+      if (!seeking && audio.duration && isFinite(audio.duration)) {
+        body.querySelector("#heroSeek").value = Math.round(audio.currentTime * 1000 / audio.duration);
+      }
+      updateLCD();
+    });
+    audio.addEventListener("ended", function() {
+      if (loopMode === "one") { audio.currentTime = 0; audio.play(); }
+      else if (loopMode === "shuffle") { playTrack(Math.floor(Math.random() * tracks.length), true); }
+      else {
+        if (curIdx + 1 < tracks.length) playTrack(curIdx + 1, true);
+        else playTrack(0, false);
+      }
+    });
+    audio.addEventListener("error", function() { setState("", "音频载入失败"); });
+
+    // Spectrum EQ animation
+    var cv = body.querySelector("#heroEQ"), ctx = cv.getContext("2d");
+    function drawEQ(active) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      var n = bars.length, bw = cv.width / n;
+      for (var i = 0; i < n; i++) {
+        if (active) bars[i] = Math.max(3, Math.min(30, bars[i] * 0.7 + Math.random() * 14));
+        else bars[i] = Math.max(2, bars[i] * 0.85);
+        ctx.fillStyle = bars[i] > 22 ? "#ffcf4a" : "#3dff7c";
+        ctx.fillRect(i * bw + 1, cv.height - bars[i], Math.max(2, bw - 2), bars[i]);
+      }
+    }
+    function startEQ() {
+      if (eqRAF) return;
+      function loop() {
+        if (!document.body.contains(cv)) { eqRAF = null; return; }
+        drawEQ(!audio.paused && !audio.ended);
+        if (audio.paused && bars.every(function(v) { return v < 2.2; })) { eqRAF = null; return; }
+        eqRAF = requestAnimationFrame(loop);
+      }
+      eqRAF = requestAnimationFrame(loop);
+    }
+
+    body.querySelector("#hPrev").addEventListener("click", function() { playTrack(curIdx - 1, true); });
+    body.querySelector("#hNext").addEventListener("click", function() { playTrack(curIdx + 1, true); });
+    body.querySelector("#hPlay").addEventListener("click", function() {
+      if (audio.src && audio.currentTime > 0 && audio.paused) { tryPauseBootMusic(); audio.play(); }
+      else playTrack(curIdx, true);
+    });
+    body.querySelector("#hPause").addEventListener("click", function() { audio.pause(); });
+    body.querySelector("#hStop").addEventListener("click", function() { audio.pause(); audio.currentTime = 0; setState("", "已停止"); });
+    body.querySelector("#hListT").addEventListener("click", function() {
+      listWrap.style.display = listWrap.style.display === "none" ? "" : "none";
+    });
+    body.querySelector("#hLoop").addEventListener("click", function() {
+      loopMode = loopMode === "list" ? "one" : (loopMode === "one" ? "shuffle" : "list");
+      this.textContent = "循环：" + (loopMode === "list" ? "列表循环" : (loopMode === "one" ? "单曲循环" : "随机播放"));
+    });
+    body.querySelector("#hMute").addEventListener("click", function() {
+      audio.muted = !audio.muted;
+      this.textContent = "静音：" + (audio.muted ? "开" : "关");
+    });
+    body.querySelector("#heroSeek").addEventListener("input", function() {
+      seeking = true;
+      if (audio.duration && isFinite(audio.duration)) body.querySelector("#heroCurT").textContent = fmtTime(audio.duration * this.value / 1000);
+    });
+    body.querySelector("#heroSeek").addEventListener("change", function() {
+      if (audio.duration && isFinite(audio.duration)) audio.currentTime = audio.duration * this.value / 1000;
+      seeking = false;
+    });
+    body.querySelector("#heroVol").addEventListener("input", function() {
+      audio.volume = this.value / 100;
+      body.querySelector("#heroVolTxt").textContent = this.value;
+      audio.muted = false; body.querySelector("#hMute").textContent = "静音：关";
+    });
+
+    renderList();
+    var api = createWin({
+      id: "hero", title: "豪杰超级解霸 3000 - 雨林木风音乐版", icon: "📀",
+      width: 560, height: 650, x: 140, y: 50, body: body,
+      status: "豪杰超级解霸 · 支持列表/单曲/随机循环与本地音轨播放",
+      onClose: function() { try { audio.pause(); } catch (e) {} }
+    });
+    updateLCD(); setState("", "已就绪");
+    // 打开窗口的这次点击就是用户手势，尝试直接播放第 1 首
+    playTrack(0, true);
+    return api;
+  }
+
+  /* ==================== Internet Explorer 6 ==================== */
+  var IE_ICON = '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#eaf4ff;color:#1368e8;font-weight:900;font-style:italic;text-align:center;line-height:14px;font-size:12px;font-family:Georgia,serif;">e</span>';
+
+  function openIE(defaultUrl) {
+    var data = mediaData();
+    var favs = (data.biliFavorites || []).slice();
+
+    var body = document.createElement("div");
+    body.className = "ie-body";
+    body.innerHTML =
+      '<div class="ie-menu">' +
+        '<div class="ie-mi" data-ie-menu="f">文件(F)</div>' +
+        '<div class="ie-mi" data-ie-menu="e">编辑(E)</div>' +
+        '<div class="ie-mi" data-ie-menu="v">查看(V)</div>' +
+        '<div class="ie-mi" id="ieFavMenuBtn" data-ie-menu="a">收藏(A)</div>' +
+        '<div class="ie-mi" data-ie-menu="t">工具(T)</div>' +
+        '<div class="ie-mi" data-ie-menu="h">帮助(H)</div>' +
+        '<div class="ie-menu-dd" id="ieMenuDD"></div>' +
+      '</div>' +
+      '<div class="ie-toolbar">' +
+        '<button class="ie-tbtn" id="ieBack" title="后退"><span class="ti">⬅️</span>后退</button>' +
+        '<button class="ie-tbtn" id="ieFwd" title="前进"><span class="ti">➡️</span>前进</button>' +
+        '<button class="ie-tbtn" id="ieStop" title="停止"><span class="ti">❌</span>停止</button>' +
+        '<button class="ie-tbtn" id="ieRefresh" title="刷新"><span class="ti">🔄</span>刷新</button>' +
+        '<button class="ie-tbtn" id="ieHome" title="主页"><span class="ti">🏠</span>主页</button>' +
+        '<div class="ie-tsep"></div>' +
+        '<button class="ie-tbtn" id="ieFavBtn" title="收藏夹"><span class="ti">⭐</span>收藏夹</button>' +
+        '<div class="ie-tsep"></div>' +
+        '<button class="ie-tbtn" id="ieUpLv" title="转到百度主页"><span class="ti">🌐</span>百度</button>' +
+      '</div>' +
+      '<div class="ie-addrbar"><label>地址(D)</label><input class="ie-addr" id="ieAddrInput" value="http://www.baidu.com" spellcheck="false"><button class="ie-go" id="ieGoBtn">转到</button></div>' +
+      '<div class="ie-main">' +
+        '<div class="ie-favbar" id="ieFavBar">' +
+          '<div class="ie-fav-head"><span>⭐ 收藏夹</span><button class="ie-fav-close" id="ieFavClose">×</button></div>' +
+          '<input class="ie-fav-search" id="ieFavSearch" placeholder="筛选 B 站收藏标题…">' +
+          '<div class="ie-fav-list" id="ieFavList"></div>' +
+        '</div>' +
+        '<div class="ie-view" id="ieView"></div>' +
+      '</div>' +
+      '<div class="ie-status">' +
+        '<div class="ie-st-c c1"><span>🌐</span><span id="ieStatusTxt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">完成</span><div class="ie-st-bar" id="ieProgBar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>' +
+        '<div class="ie-st-c c2">🌐 Internet</div>' +
+        '<div class="ie-st-c c3">🔒</div>' +
+      '</div>';
+
+    var apiRef = null;
+    var hist = [], hIdx = -1;
+    var favBar = body.querySelector("#ieFavBar"), favList = body.querySelector("#ieFavList"), favSearch = body.querySelector("#ieFavSearch");
+    var view = body.querySelector("#ieView"), addrInput = body.querySelector("#ieAddrInput"), statusTxt = body.querySelector("#ieStatusTxt");
+
+    function setStatus(txt, progOn) {
+      statusTxt.textContent = txt;
+      var cells = body.querySelectorAll("#ieProgBar i");
+      for (var i = 0; i < cells.length; i++) cells[i].className = (progOn && i < progOn) ? "on" : "";
+    }
+
+    function toggleFavBar(force) {
+      var show = force !== undefined ? force : !favBar.classList.contains("show");
+      favBar.classList.toggle("show", show);
+    }
+
+    function renderFavList(kw) {
+      kw = (kw || "").trim().toLowerCase();
+      var html = '<div class="ie-fav-folder">📁 B站分享收藏（' + favs.length + ' 个）</div>';
+      html += '<a class="ie-fav-item" data-favall="1" style="font-weight:bold;color:#006699;">📂 查看全部收藏索引页</a>';
+      var count = 0;
+      for (var i = 0; i < favs.length; i++) {
+        var f = favs[i];
+        var hay = (f.title + " " + (f.owner || "") + " " + (f.date || "") + " " + f.bvid).toLowerCase();
+        if (kw && hay.indexOf(kw) < 0) continue;
+        count++;
+        var shortD = (f.date || "").slice(5);
+        html += '<a class="ie-fav-item" data-fvi="' + i + '" title="' + esc(f.title + "（" + (f.owner || "") + " · " + f.date + "）") + '">' + esc(f.title) + (shortD ? ' <span style="color:#8a94a0;text-decoration:none;font-size:10px;">[' + esc(shortD) + ']</span>' : "") + '</a>';
+      }
+      html += '<div style="color:#888;font-size:10.5px;padding:6px 4px;">匹配 ' + count + ' / ' + favs.length + ' 条</div>';
+      favList.innerHTML = html;
+      var items = favList.querySelectorAll("[data-fvi]");
+      for (var k = 0; k < items.length; k++) {
+        items[k].addEventListener("click", function() {
+          var f = favs[parseInt(this.getAttribute("data-fvi"), 10)];
+          if (f) navigateBili(f.bvid, f.title, f.page || 1, f.url);
+        });
+      }
+      var allLink = favList.querySelector("[data-favall]");
+      if (allLink) allLink.addEventListener("click", function() { navigateFavIndex(); });
+    }
+
+    function pushHist(p) {
+      hist = hist.slice(0, hIdx + 1);
+      hist.push(p);
+      hIdx = hist.length - 1;
+      syncNavBtns();
+    }
+    function syncNavBtns() {
+      body.querySelector("#ieBack").disabled = hIdx <= 0;
+      body.querySelector("#ieFwd").disabled = hIdx >= hist.length - 1;
+    }
+
+    function renderBaiduHome() {
+      view.innerHTML = "";
+      var f = document.createElement("iframe");
+      f.className = "ie-frame";
+      f.src = "https://www.baidu.com/";
+      f.setAttribute("referrerpolicy", "no-referrer");
+      setStatus("正在打开网页 http://www.baidu.com ...", 3);
+      f.addEventListener("load", function() { setStatus("完成", 10); });
+      view.appendChild(f);
+      if (apiRef) apiRef.setTitle("百度一下，你就知道 - Microsoft Internet Explorer");
+      var to = setTimeout(function() {
+        // 若跨源限制导致空白，提示用户新窗口打开（保留 iframe）
+        if (view.contains(f)) {
+          var bar = document.createElement("div");
+          bar.className = "ie-extbar";
+          bar.style.position = "absolute"; bar.style.bottom = "0"; bar.style.left = "0"; bar.style.right = "0"; bar.style.opacity = ".95";
+          bar.innerHTML = '<span>若内嵌页面受网络限制未显示，可点击右侧在新窗口打开百度</span><a href="https://www.baidu.com/" target="_blank">新窗口打开百度 ↗</a>';
+          view.appendChild(bar);
+        }
+      }, 6000);
+      f.addEventListener("load", function() { clearTimeout(to); });
+    }
+
+    function renderBiliPage(bvid, title, page, extUrl) {
+      view.innerHTML = "";
+      var wrap = document.createElement("div");
+      wrap.className = "ie-bili-page";
+      var p = page || 1;
+      var embed = "https://player.bilibili.com/player.html?bvid=" + encodeURIComponent(bvid) + "&page=" + p + "&autoplay=1";
+      var ext = extUrl || ("https://www.bilibili.com/video/" + bvid + (p > 1 ? "?p=" + p : ""));
+      wrap.innerHTML =
+        '<div class="ie-bili-head"><span>📺 哔哩哔哩 · 收藏视频</span><span style="font-size:11px;font-weight:normal;">收藏夹内嵌播放</span></div>' +
+        '<div class="ie-bili-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:75%;">' + esc(title || bvid) + '</span><a href="' + esc(ext) + '" target="_blank">原站打开 ↗</a></div>';
+      var fr = document.createElement("iframe");
+      fr.className = "ie-frame";
+      fr.src = embed;
+      fr.allowFullscreen = true;
+      fr.setAttribute("scrolling", "no");
+      setStatus("正在从哔哩哔哩加载播放器 (" + bvid + ")...", 5);
+      fr.addEventListener("load", function() { setStatus("完成", 10); });
+      wrap.appendChild(fr);
+      view.appendChild(wrap);
+      if (apiRef) apiRef.setTitle((title || bvid).slice(0, 60) + " - Microsoft Internet Explorer");
+    }
+
+    function renderFavIndex() {
+      view.innerHTML = "";
+      var wrap = document.createElement("div");
+      wrap.className = "ie-bili-page";
+      var html = '<div class="ie-bili-head"><span>⭐ 收藏夹 - B站分享视频索引</span><span style="font-size:11px;font-weight:normal;">共 ' + favs.length + ' 个分享视频</span></div>' +
+        '<div style="flex:1;overflow-y:auto;background:#fff;padding:10px 14px;font-family:\'宋体\',SimSun,sans-serif;">' +
+        '<h3 style="color:#0b5cb8;margin:2px 0 8px;font-size:15px;">收藏夹链接列表（来自聊天记录中分享过的哔哩哔哩视频）</h3>' +
+        '<p style="color:#666;font-size:11px;margin:0 0 10px;">点击任意蓝色链接即可在 IE 浏览器内直接播放；点右侧日期可查看分享时间。</p>';
+      favs.forEach(function(f, i) {
+        html += '<div style="padding:3px 0;border-bottom:1px dotted #d8e6f7;font-size:12px;">' +
+          '<span style="color:#999;width:28px;display:inline-block;">' + (i + 1) + '.</span>' +
+          '<a href="javascript:void(0)" data-ix="' + i + '" style="color:#0033cc;text-decoration:underline;font-weight:bold;">' + esc(f.title) + '</a>' +
+          '<span style="color:#888;font-size:10.5px;margin-left:8px;">' + esc(f.owner || "") + ' · ' + esc(f.date || "") + '</span></div>';
+      });
+      html += '</div>';
+      wrap.innerHTML = html;
+      var links = wrap.querySelectorAll("[data-ix]");
+      for (var k = 0; k < links.length; k++) links[k].addEventListener("click", function() {
+        var f = favs[parseInt(this.getAttribute("data-ix"), 10)];
+        navigateBili(f.bvid, f.title, f.page || 1, f.url);
+      });
+      view.appendChild(wrap);
+      if (apiRef) apiRef.setTitle("收藏夹 - B站分享收藏 - Microsoft Internet Explorer");
+      setStatus("完成", 10);
+    }
+
+    function renderExternal(url, title) {
+      view.innerHTML = "";
+      var bar = document.createElement("div");
+      bar.className = "ie-extbar";
+      bar.innerHTML = '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">外部网页（若对方禁止内嵌请点右侧新窗口打开）</span><a href="' + esc(url) + '" target="_blank">新窗口打开 ↗</a>';
+      view.appendChild(bar);
+      var f = document.createElement("iframe");
+      f.className = "ie-frame";
+      f.src = url;
+      f.addEventListener("load", function() { setStatus("完成", 10); });
+      view.appendChild(f);
+      setStatus("正在打开网页 " + url + " ...", 4);
+      if (apiRef) apiRef.setTitle((title || url).slice(0, 50) + " - Microsoft Internet Explorer");
+    }
+
+    function navigate(p, pushToHist) {
+      if (pushToHist !== false) pushHist(p);
+      addrInput.value = p.url;
+      if (p.kind === "baidu") renderBaiduHome();
+      else if (p.kind === "bili") renderBiliPage(p.bvid, p.title, p.page || 1, p.extUrl);
+      else if (p.kind === "favindex") renderFavIndex();
+      else renderExternal(p.url, p.title);
+      closeDD();
+    }
+
+    function navigateBili(bvid, title, page, extUrl) {
+      navigate({ kind: "bili", bvid: bvid, title: title, page: page || 1, extUrl: extUrl, url: extUrl || ("https://www.bilibili.com/video/" + bvid) });
+    }
+    function navigateFavIndex() { navigate({ kind: "favindex", url: "about:favorites-bilibili" }); }
+
+    function parseAddrInput(raw) {
+      var s = (raw || "").trim();
+      if (!s) return { kind: "baidu", url: "http://www.baidu.com" };
+      if (s === "about:favorites-bilibili") return { kind: "favindex", url: s };
+      var mBV = s.match(/BV[0-9A-Za-z]{10}/);
+      if (mBV && (s.indexOf("bilibili") >= 0 || /^BV/.test(s))) {
+        var tObj = null;
+        for (var i = 0; i < favs.length; i++) if (favs[i].bvid === mBV[0]) { tObj = favs[i]; break; }
+        return { kind: "bili", bvid: mBV[0], title: tObj ? tObj.title : mBV[0], page: 1, url: "https://www.bilibili.com/video/" + mBV[0] };
+      }
+      if (/b23\.tv\//.test(s)) {
+        // 外链短链直接在新窗口打开并提示，避免跨域跳转不可读
+        window.open(s.startsWith("http") ? s : "https://" + s, "_blank");
+        return { kind: "external", url: "https://www.baidu.com", title: "百度" };
+      }
+      if (/^(https?:\/\/)?([a-z0-9-]+\.)+(com|cn|net|org|tv|edu|gov|me|io|cc)([/:?#]|$)/i.test(s)) {
+        var url = /^https?:\/\//i.test(s) ? s : "http://" + s;
+        if (/^(https?:\/\/)?(www\.)?baidu\.com\/?$/.test(url)) return { kind: "baidu", url: url };
+        return { kind: "external", url: url, title: url };
+      }
+      // 否则当作百度关键词搜索
+      return { kind: "external", url: "https://www.baidu.com/s?wd=" + encodeURIComponent(s), title: s + " - 百度搜索" };
+    }
+
+    // 收藏下拉菜单
+    var dd = body.querySelector("#ieMenuDD");
+    function closeDD() { dd.classList.remove("open"); body.querySelector("#ieFavMenuBtn").classList.remove("open"); }
+    function openDD(kind) {
+      body.querySelector("#ieFavMenuBtn").classList.add("open");
+      var html = "";
+      if (kind === "a") {
+        var on = favBar.classList.contains("show") ? "✓ " : "";
+        html += '<div class="ie-dd-item" data-dd="togglefav"><span class="di-ic">⭐</span>' + on + '收藏夹栏</div>';
+        html += '<div class="ie-dd-item" data-dd="home"><span class="di-ic">🏠</span>设为默认主页（百度）</div><div style="border-top:1px solid #ccc;margin:2px 0;"></div>';
+        for (var i = 0; i < Math.min(12, favs.length); i++) {
+          html += '<div class="ie-dd-item" data-ddi="' + i + '"><span class="di-ic">⭐</span>' + esc(favs[i].title.slice(0, 22)) + '</div>';
+        }
+        html += '<div style="border-top:1px solid #ccc;margin:2px 0;"></div><div class="ie-dd-item" data-dd="allfav"><span class="di-ic">📂</span>显示全部收藏索引（' + favs.length + ' 项）…</div>';
+      } else {
+        html += '<div class="ie-dd-item" data-dd="home"><span class="di-ic">🏠</span>回到主页（百度）</div>';
+        if (kind === "h") html += '<div class="ie-dd-item" data-dd="about"><span class="di-ic">ℹ️</span>关于 Internet Explorer</div>';
+      }
+      dd.innerHTML = html;
+      dd.classList.add("open");
+      dd.querySelectorAll("[data-ddi]").forEach(function(el) {
+        el.addEventListener("click", function(e) { e.stopPropagation(); var f = favs[parseInt(this.getAttribute("data-ddi"), 10)]; navigateBili(f.bvid, f.title, f.page || 1, f.url); });
+      });
+      dd.querySelectorAll("[data-dd]").forEach(function(el) {
+        el.addEventListener("click", function(e) {
+          e.stopPropagation();
+          var k = this.getAttribute("data-dd");
+          if (k === "togglefav") toggleFavBar();
+          else if (k === "home") navigate({ kind: "baidu", url: "http://www.baidu.com" });
+          else if (k === "allfav") navigateFavIndex();
+          else if (k === "about") window.alert("Internet Explorer 6.0（雨林木风 XP 怀旧版）\n收藏夹已导入聊天记录里分享的全部哔哩哔哩视频。");
+          closeDD();
+        });
+      });
+    }
+
+    body.querySelectorAll("[data-ie-menu]").forEach(function(el) {
+      el.addEventListener("click", function(e) {
+        e.stopPropagation();
+        var k = this.getAttribute("data-ie-menu");
+        if (dd.classList.contains("open") && body.querySelector("#ieFavMenuBtn").classList.contains("open") && k === "a") closeDD();
+        else openDD(k);
+      });
+    });
+    document.addEventListener("click", function(e) {
+      if (!body.contains(e.target)) closeDD();
+      else if (!dd.contains(e.target) && e.target !== body.querySelector("#ieFavMenuBtn")) closeDD();
+    });
+
+    body.querySelector("#ieFavBtn").addEventListener("click", function() { toggleFavBar(); });
+    body.querySelector("#ieFavClose").addEventListener("click", function() { toggleFavBar(false); });
+    favSearch.addEventListener("input", function() { renderFavList(this.value); });
+    body.querySelector("#ieHome").addEventListener("click", function() { navigate({ kind: "baidu", url: "http://www.baidu.com" }); });
+    body.querySelector("#ieUpLv").addEventListener("click", function() { navigate({ kind: "baidu", url: "http://www.baidu.com" }); });
+    body.querySelector("#ieBack").addEventListener("click", function() { if (hIdx > 0) { hIdx--; syncNavBtns(); navigate(hist[hIdx], false); } });
+    body.querySelector("#ieFwd").addEventListener("click", function() { if (hIdx < hist.length - 1) { hIdx++; syncNavBtns(); navigate(hist[hIdx], false); } });
+    body.querySelector("#ieRefresh").addEventListener("click", function() { if (hist[hIdx]) navigate(hist[hIdx], false); });
+    body.querySelector("#ieStop").addEventListener("click", function() { view.innerHTML = ""; setStatus("已停止", 0); });
+    body.querySelector("#ieGoBtn").addEventListener("click", function() { navigate(parseAddrInput(addrInput.value)); });
+    addrInput.addEventListener("keydown", function(e) { if (e.key === "Enter") { e.preventDefault(); navigate(parseAddrInput(addrInput.value)); } });
+
+    renderFavList("");
+    var defaultU = defaultUrl || "http://www.baidu.com";
+    navigate({ kind: "baidu", url: "http://www.baidu.com" });  // 默认主页：百度
+    if (defaultU !== "http://www.baidu.com") navigate(parseAddrInput(defaultU));
+
+    var api = createWin({
+      id: "ie", title: "Microsoft Internet Explorer", icon: IE_ICON,
+      width: 800, height: 580, x: 90, y: 35, body: body,
+      onClose: function() { closeDD(); }
+    });
+    apiRef = api;
+    return api;
+  }
+
+  window.RetroApps = {
+    openHero: openHero,
+    openIE: openIE
+  };
+})();
