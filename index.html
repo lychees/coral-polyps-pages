@@ -185,6 +185,10 @@ mark { background: #ffff00; color: #000; }
 .qq-sys-emo { width: 20px; height: 20px; vertical-align: middle; margin: 0 1px; }
 .cc-imgs { margin-top: 4px; }
 .cc-imgs img { max-width: 260px; max-height: 220px; border: 1px solid #b8cfe8; padding: 1px; background: #fff; cursor: zoom-in; display: block; margin-top: 4px; }
+.cc-quote { background: #eef3fa; border-left: 3px solid #8fb3e8; margin-top: 3px; padding: 3px 6px; font-size: 11px; color: #556070; border-radius: 2px; max-width: 420px; }
+.cc-quote-txt { white-space: pre-wrap; word-break: break-word; }
+.cc-quote-imgs { margin-top: 2px; display: flex; flex-wrap: wrap; gap: 4px; }
+.cc-quote-imgs img { max-width: 140px; max-height: 110px; border: 1px solid #c5d6ee; padding: 1px; background: #fff; cursor: zoom-in; }
 .ava-stack { position: relative; display: inline-block; width: 100%; height: 100%; }
 .ava-stack img.real-ava { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; }
 .img-view-wrap { background: #202020; height: 100%; position: relative; overflow: hidden; cursor: grab; user-select: none; }
@@ -350,81 +354,45 @@ mark { background: #ffff00; color: #000; }
   <div class="boot-copy"><span>雨林木风 YLMF 出品 · 珊瑚虫怀旧珍藏</span><span>Copyright © 2006-2026</span></div>
 </div>
 
+<audio id="bootMusicAudio" src="boot_music.mp3" preload="auto"></audio>
 <script>
 (function() {
   var musicPlayed = false, bootHidden = false;
   var splash = document.getElementById("bootSplash");
   var statusEl = document.getElementById("bootStatus");
-
-  function getAC() {
-    if (!window.__bootAC) {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      window.__bootAC = new Ctx();
-    }
-    return window.__bootAC;
-  }
-
-  function bell(ac, freq, start, peak, decay) {
-    var g = ac.createGain();
-    var filt = ac.createBiquadFilter();
-    filt.type = "lowpass";
-    filt.frequency.setValueAtTime(3200, start);
-    g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(peak, start + 0.025);
-    g.gain.exponentialRampToValueAtTime(peak * 0.35, start + decay * 0.4);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + decay);
-    var o1 = ac.createOscillator(); o1.type = "sine"; o1.frequency.setValueAtTime(freq, start);
-    var o2 = ac.createOscillator(); o2.type = "triangle"; o2.frequency.setValueAtTime(freq * 2, start);
-    var g2 = ac.createGain(); g2.gain.setValueAtTime(0.18, start);
-    o1.connect(g); o2.connect(g2); g2.connect(g);
-    g.connect(filt); filt.connect(ac.destination);
-    o1.start(start); o2.start(start);
-    o1.stop(start + decay + 0.05); o2.stop(start + decay + 0.05);
-  }
+  var audio = document.getElementById("bootMusicAudio");
+  if (audio) audio.volume = 0.85;
 
   window.playBootMusic = function() {
-    var ac = getAC();
-    if (!ac) return false;
-    function schedule() {
-      var t = ac.currentTime + 0.04;
-      // warm ambient pad chord (E-flat major)
-      [155.56, 233.08, 311.13, 392.0].forEach(function(f, i) {
-        var o = ac.createOscillator(), g = ac.createGain();
-        o.type = "triangle";
-        o.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.045, t + 0.5);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 3.6);
-        o.connect(g); g.connect(ac.destination);
-        o.start(t + i * 0.05); o.stop(t + 3.8);
-      });
-      // classic 4-note XP-style bell arpeggio (Eb major)
-      bell(ac, 622.25, t, 0.22, 2.8);          // Eb5
-      bell(ac, 830.61, t + 0.22, 0.22, 2.6);   // Ab5
-      bell(ac, 932.33, t + 0.44, 0.22, 2.5);   // Bb5
-      bell(ac, 1244.51, t + 0.68, 0.24, 2.8);  // Eb6
-    }
-    if (ac.state === "suspended") {
-      var p = ac.resume();
+    if (!audio) return false;
+    try {
+      audio.currentTime = 0;
+      var p = audio.play();
       if (p && p.then) {
         p.then(function() {
-          if (ac.state === "running") { schedule(); musicPlayed = true; window.__lastBootMusicTime = Date.now(); updateMusicUI(true); }
+          musicPlayed = true;
+          window.__lastBootMusicTime = Date.now();
+          updateMusicUI(true);
+        }).catch(function() {
+          musicPlayed = false;
+          updateMusicUI(false);
         });
         return true;
       }
+      musicPlayed = true;
+      updateMusicUI(true);
+      return true;
+    } catch (e) {
+      musicPlayed = false;
+      return false;
     }
-    schedule();
-    musicPlayed = true;
-    window.__lastBootMusicTime = Date.now();
-    updateMusicUI(true);
-    return true;
   };
 
   function updateMusicUI(ok) {
     var btn = document.getElementById("bootSoundBtn");
-    if (btn) btn.textContent = ok ? "♪ 正在播放经典开机音乐..." : "♪ 播放经典开机音乐";
-    if (ok && statusEl) statusEl.textContent = "♪ 正在播放经典开机音乐 · 欢迎使用雨林木风";
+    if (btn) btn.textContent = ok ? "♪ 正在播放雨林木风开机音乐（Moonglow）..." : "♪ 播放雨林木风开机音乐（Moonglow）";
+    if (ok && statusEl) statusEl.textContent = "♪ 正在播放雨林木风开机音乐 · 欢迎使用雨林木风";
+    if (!ok && btn) btn.textContent = "♪ 点击播放雨林木风开机音乐";
   }
 
   function hideSplash() {
@@ -474,8 +442,8 @@ mark { background: #ffff00; color: #000; }
 })();
 </script>
 
-<script>window.PAGES_VER="1798044038";</script>
-<script src="boot_pages.js?v=1798044038"></script>
+<script>window.PAGES_VER="1798054174";</script>
+<script src="boot_pages.js?v=1798054174"></script>
 <script>
 (function() {
   function bind(id) {

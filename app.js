@@ -515,6 +515,16 @@ function buildMsgsHtml(c, from, to, st, opts) {
     var colorStyle = (m.c && isMe) ? ' style="color:' + m.c + ';font-size:' + (m.sz || 12) + 'px"' : '';
     var isStickerTag = (m.text || "").trim() === "[动画表情]" && m.imgs && m.imgs.length;
     var tipHtml = m.tip ? '<div style="text-align:center;color:#888;font-size:11px;padding:2px 0;">── ' + esc(m.tip) + ' ──</div>' : '';
+    var quotesHtml = "";
+    if (m.quotes && m.quotes.length) {
+      quotesHtml = m.quotes.map(function(q) {
+        var qtxt = q.text ? '<div class="cc-quote-txt">' + renderTextWithEmoji(q.text) + '</div>' : '';
+        var qimgs = (q.imgs && q.imgs.length) ? '<div class="cc-quote-imgs">' + q.imgs.map(function(p) {
+          return '<img src="' + esc(p) + '" data-img="' + esc(p) + '" loading="lazy" alt="" title="点击查看图片">';
+        }).join('') + '</div>' : '';
+        return '<div class="cc-quote">' + qtxt + qimgs + '</div>';
+      }).join('');
+    }
     var textHtml = (m.text ? '<div class="cc-text' + (isStickerTag ? " sticker-ph" : "") + '"' + colorStyle + '>' + renderTextWithEmoji(m.text) + '</div>' : '') + tipHtml;
     var imgHtml = m.imgs && m.imgs.length ? '<div class="cc-imgs">' + m.imgs.map(function(p) {
       var rel = isStickerTag
@@ -526,7 +536,7 @@ function buildMsgsHtml(c, from, to, st, opts) {
       '<div class="cc-meta"><span class="' + (isMe ? "nm-me" : "nm-other") + '">' + esc(m.f || (isMe ? SELF.name : c.title)) + '</span>' +
       (st.showIp && !isMe ? '<span class="cc-ip">[' + esc(fakeIP(m.f || c.title)) + ']</span>' : '') +
       '<span class="tm">' + fmtHM(m.t) + '</span></div>' +
-      textHtml + imgHtml + '</div>';
+      quotesHtml + textHtml + imgHtml + '</div>';
   }
   return html;
 }
