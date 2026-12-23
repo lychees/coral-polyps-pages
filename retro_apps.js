@@ -101,6 +101,7 @@
       body.querySelector("#heroCD").className = "hero-cd" + (!audio.paused ? " spinning" : "");
     }
 
+    window.HeroPlayTrackAt = function(i) { playTrack(i, true); };
     function playTrack(i, autoplay) {
       curIdx = ((i % tracks.length) + tracks.length) % tracks.length;
       var t = tracks[curIdx];
@@ -319,27 +320,156 @@
       body.querySelector("#ieFwd").disabled = hIdx >= hist.length - 1;
     }
 
-    function renderBaiduHome() {
+    var sugSeq = 0;
+    var bdTab = "web";
+    var BD_LOGO_SVG = '<svg width="28" height="30" viewBox="0 0 40 42" style="vertical-align:middle;margin-right:4px;"><ellipse cx="20" cy="27" rx="10" ry="8.5" fill="#2932e1" transform="rotate(-8 20 27)"/><circle cx="8" cy="16" r="4.2" fill="#2932e1"/><circle cx="15.5" cy="9" r="4.3" fill="#2932e1"/><circle cx="24.5" cy="9" r="4.3" fill="#2932e1"/><circle cx="32" cy="16" r="4.2" fill="#2932e1"/></svg>';
+    function baiduLogoHTML(big) {
+      return '<span style="display:inline-flex;align-items:center;cursor:pointer;" id="bdLogoHome">' + BD_LOGO_SVG +
+        '<span style="font-family:Georgia,serif;font-weight:bold;font-style:italic;color:#2932e1;font-size:' + (big ? "40px" : "24px") + ';letter-spacing:-1px;">Baidu</span>' +
+        '<span style="font-family:SimSun,sans-serif;font-weight:bold;color:#e01e2b;font-size:' + (big ? "32px" : "19px") + ';margin-left:5px;letter-spacing:2px;">百度</span></span>';
+    }
+
+    function doBaiduSearch(q, openNewTab) {
+      q = (q || "").trim();
+      if (!q) { navigate({ kind: "baidu", url: "http://www.baidu.com" }); return; }
+      var base = bdTab === "tieba" ? "https://tieba.baidu.com/f?kw=" : (bdTab === "zhidao" ? "https://zhidao.baidu.com/search?word=" : "https://www.baidu.com/s?wd=");
+      var targetUrl = base + encodeURIComponent(q);
+      var pageUrl = "https://www.baidu.com/s?wd=" + encodeURIComponent(q);
+      if (openNewTab !== false) {
+        try { window.open(targetUrl, "_blank"); } catch (e) {}
+      }
+      navigate({ kind: "baiduSearch", query: q, url: pageUrl, tabUrl: targetUrl }, true);
+    }
+
+    function attachBaiduSearchEvents(rootEl) {
+      var inp = rootEl.querySelector(".bd-input");
+      var btn = rootEl.querySelector(".bd-search-btn");
+      var sugBox = rootEl.querySelector(".bd-sug");
+      if (!inp || !btn || !sugBox) return;
+      rootEl.querySelectorAll(".bd-tab").forEach(function(t) {
+        t.addEventListener("click", function() {
+          bdTab = this.getAttribute("data-btab");
+          rootEl.querySelectorAll(".bd-tab").forEach(function(x) { x.className = "bd-tab" + (x === t ? " on" : ""); });
+        });
+      });
+      var debTimer = null;
+      function renderSugs(arr) {
+        if (!arr || !arr.length || document.activeElement !== inp) { sugBox.style.display = "none"; return; }
+        var h = "";
+        arr.slice(0, 8).forEach(function(w) { h += '<div class="bd-sug-item" data-sugw="' + esc(w) + '">' + esc(w) + '</div>'; });
+        sugBox.innerHTML = h;
+        sugBox.style.display = "block";
+        sugBox.querySelectorAll(".bd-sug-item").forEach(function(it) {
+          it.addEventListener("mousedown", function(e) {
+            e.preventDefault();
+            inp.value = this.getAttribute("data-sugw");
+            sugBox.style.display = "none";
+            doBaiduSearch(inp.value, true);
+          });
+        });
+      }
+      inp.addEventListener("input", function() {
+        var v = inp.value.trim();
+        clearTimeout(debTimer);
+        if (!v) { sugBox.style.display = "none"; return; }
+        var local = [];
+        favs.forEach(function(f) { if (f.title.toLowerCase().indexOf(v.toLowerCase()) >= 0 && local.length < 3) local.push(f.title.slice(0, 30)); });
+        if (local.length) renderSugs(local);
+        debTimer = setTimeout(function() {
+          var cbName = "__bdJsonpCb" + (++sugSeq);
+          var sc = document.createElement("script");
+          var done = false;
+          function cleanup() { try { delete window[cbName]; } catch (e) { window[cbName] = undefined; } if (sc.parentNode) sc.parentNode.removeChild(sc); }
+          window[cbName] = function(obj) {
+            if (done) return; done = true;
+            renderSugs((obj && obj.s) ? obj.s : []);
+            cleanup();
+          };
+          sc.onerror = function() { if (!done) { done = true; cleanup(); } };
+          sc.src = "https://www.baidu.com/su?wd=" + encodeURIComponent(v) + "&cb=" + cbName + "&ie=utf-8";
+          document.body.appendChild(sc);
+          setTimeout(function() { if (!done) { done = true; cleanup(); } }, 2500);
+        }, 220);
+      });
+      inp.addEventListener("blur", function() { setTimeout(function() { sugBox.style.display = "none"; }, 180); });
+      inp.addEventListener("keydown", function(e) {
+        if (e.key === "Enter") { e.preventDefault(); sugBox.style.display = "none"; doBaiduSearch(inp.value, true); }
+        if (e.key === "Escape") sugBox.style.display = "none";
+      });
+      btn.addEventListener("click", function() { sugBox.style.display = "none"; doBaiduSearch(inp.value, true); });
+    }
+
+    function renderBaiduHome(query, tabUrlOverride) {
+      query = query || "";
+      var isRes = !!query;
       view.innerHTML = "";
-      var f = document.createElement("iframe");
-      f.className = "ie-frame";
-      f.src = "https://www.baidu.com/";
-      f.setAttribute("referrerpolicy", "no-referrer");
-      setStatus("正在打开网页 http://www.baidu.com ...", 3);
-      f.addEventListener("load", function() { setStatus("完成", 10); });
-      view.appendChild(f);
-      if (apiRef) apiRef.setTitle("百度一下，你就知道 - Microsoft Internet Explorer");
-      var to = setTimeout(function() {
-        // 若跨源限制导致空白，提示用户新窗口打开（保留 iframe）
-        if (view.contains(f)) {
-          var bar = document.createElement("div");
-          bar.className = "ie-extbar";
-          bar.style.position = "absolute"; bar.style.bottom = "0"; bar.style.left = "0"; bar.style.right = "0"; bar.style.opacity = ".95";
-          bar.innerHTML = '<span>若内嵌页面受网络限制未显示，可点击右侧在新窗口打开百度</span><a href="https://www.baidu.com/" target="_blank">新窗口打开百度 ↗</a>';
-          view.appendChild(bar);
-        }
-      }, 6000);
-      f.addEventListener("load", function() { clearTimeout(to); });
+      var wrap = document.createElement("div");
+      wrap.className = "bd-page" + (isRes ? " res" : "");
+      var tabs = [["web", "网页"], ["tieba", "贴吧"], ["zhidao", "知道"], ["mp3", "MP3"], ["image", "图片"]];
+      var tabsHtml = tabs.map(function(t) { return '<span class="bd-tab' + (bdTab === t[0] ? " on" : "") + '" data-btab="' + t[0] + '">' + t[1] + "</span>"; }).join("");
+      if (!isRes) {
+        var hotWords = ["月光水岸", "弯弯的月亮", "爱你是我的秘密", "春日影", "一等星", "Seattle物语", "爱的真迹", "携帯恋話"];
+        wrap.innerHTML =
+          '<div class="bd-top-links"><span>新闻</span><span>hao123</span><span>地图</span><span>贴吧</span><span>视频</span><span>图片</span><span>百科</span><span>更多 »</span></div>' +
+          '<div class="bd-center">' +
+            '<div style="margin-bottom:14px;">' + baiduLogoHTML(true) + '</div>' +
+            '<div class="bd-tabs">' + tabsHtml + '</div>' +
+            '<div class="bd-input-row"><div class="bd-input-wrap"><input class="bd-input" value="' + esc(query) + '" placeholder="请输入搜索关键词"><div class="bd-sug"></div></div><button class="bd-search-btn">百度一下</button></div>' +
+            '<div class="bd-sub-links"><span>把百度设为主页</span><span>关于百度</span><span>About Baidu</span></div>' +
+            '<div class="bd-hot-box"><div class="bd-hot-title">🔥 怀旧点歌台 · 聊天热曲</div>' +
+              hotWords.map(function(w, i) { return '<a class="bd-hot-link" data-hw="' + esc(w) + '"><b>' + (i + 1) + '.</b> ' + esc(w) + '</a>'; }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="bd-foot">©2006–2026 Baidu · 雨林木风 XP 内嵌纪念版（内置页面，永不出现 refused to connect）</div>';
+        view.appendChild(wrap);
+        attachBaiduSearchEvents(wrap);
+        wrap.querySelectorAll("[data-hw]").forEach(function(a) {
+          a.addEventListener("click", function() { doBaiduSearch(this.getAttribute("data-hw"), true); });
+        });
+        var lh = wrap.querySelector("#bdLogoHome");
+        if (lh) lh.addEventListener("click", function() { navigate({ kind: "baidu", url: "http://www.baidu.com" }); });
+        setStatus("完成", 10);
+        if (apiRef) apiRef.setTitle("百度一下，你就知道 - Microsoft Internet Explorer");
+      } else {
+        var baseT = tabUrlOverride || ("https://www.baidu.com/s?wd=" + encodeURIComponent(query));
+        wrap.innerHTML =
+          '<div class="bd-res-top"><div>' + baiduLogoHTML(false) + '</div>' +
+            '<div class="bd-res-sbox"><div class="bd-input-wrap"><input class="bd-input" value="' + esc(query) + '"><div class="bd-sug"></div></div><button class="bd-search-btn">百度一下</button></div>' +
+          '</div>' +
+          '<div class="bd-res-tabs">' + tabsHtml + '</div>' +
+          '<div class="bd-res-body">' +
+            '<div class="bd-tip">已为您在浏览器新标签页打开真实百度搜索（新标签页不受跨域内嵌限制）。若未弹出，请点击：<a href="' + esc(baseT) + '" target="_blank">在新标签页查看「' + esc(query) + '」的完整百度搜索结果 ↗</a></div>' +
+            '<div class="bd-sec-h">📂 收藏夹内匹配「' + esc(query) + '」的 B 站视频（可直接在 IE 内播放）</div><div id="bdResFavs"></div>' +
+            '<div class="bd-sec-h" style="margin-top:12px;">🎵 曲库中匹配的歌曲</div><div id="bdResTracks" style="font-size:12px;"></div>' +
+          '</div>';
+        view.appendChild(wrap);
+        attachBaiduSearchEvents(wrap);
+        var lh2 = wrap.querySelector("#bdLogoHome");
+        if (lh2) lh2.addEventListener("click", function() { navigate({ kind: "baidu", url: "http://www.baidu.com" }); });
+        var ql = query.toLowerCase();
+        var favHits = favs.filter(function(f) { return (f.title + " " + (f.owner || "")).toLowerCase().indexOf(ql) >= 0; });
+        var fDiv = wrap.querySelector("#bdResFavs");
+        if (favHits.length) {
+          fDiv.innerHTML = favHits.slice(0, 8).map(function(f) {
+            var idx = favs.indexOf(f);
+            return '<div class="bd-res-item"><a href="javascript:void(0)" data-bfav="' + idx + '">' + esc(f.title) + '</a><div class="bd-res-url">www.bilibili.com  ·  ' + esc(f.owner || "") + '  ·  ' + esc(f.date || "") + '</div></div>';
+          }).join('');
+          fDiv.querySelectorAll("[data-bfav]").forEach(function(a) {
+            a.addEventListener("click", function() { var f = favs[parseInt(this.getAttribute("data-bfav"), 10)]; navigateBili(f.bvid, f.title, f.page || 1, f.url); });
+          });
+        } else fDiv.innerHTML = '<div style="font-size:12px;color:#888;">收藏夹中暂无标题包含该词的 B 站视频。</div>';
+        var tracks = (mediaData().musicTracks || []);
+        var tHits = tracks.filter(function(t) { return (t.title + " " + (t.artist || "")).toLowerCase().indexOf(ql) >= 0; });
+        var tDiv = wrap.querySelector("#bdResTracks");
+        tDiv.innerHTML = tHits.length ? tHits.map(function(t) {
+          return '<div style="padding:3px 0;color:#0057b8;">🎵 ' + esc(t.title) + ' — ' + esc(t.artist || "") + ' <a href="javascript:void(0)" data-bplay="' + esc(t.url) + '" style="color:#008000;text-decoration:underline;margin-left:6px;">在超级解霸播放</a></div>';
+        }).join('') : '<span style="color:#888;">曲库暂无匹配。</span>';
+        tDiv.querySelectorAll("[data-bplay]").forEach(function(a) {
+          a.addEventListener("click", function() { window.RetroApps.playTrackAt(this.getAttribute("data-bplay")); });
+        });
+        setStatus("完成 · 已在新标签页打开真实百度搜索", 10);
+        if (apiRef) apiRef.setTitle(query + "_百度搜索 - Microsoft Internet Explorer");
+      }
     }
 
     function renderBiliPage(bvid, title, page, extUrl) {
@@ -408,7 +538,8 @@
     function navigate(p, pushToHist) {
       if (pushToHist !== false) pushHist(p);
       addrInput.value = p.url;
-      if (p.kind === "baidu") renderBaiduHome();
+      if (p.kind === "baidu") renderBaiduHome("");
+      else if (p.kind === "baiduSearch") renderBaiduHome(p.query, p.tabUrl);
       else if (p.kind === "bili") renderBiliPage(p.bvid, p.title, p.page || 1, p.extUrl);
       else if (p.kind === "favindex") renderFavIndex();
       else renderExternal(p.url, p.title);
@@ -437,7 +568,13 @@
       }
       if (/^(https?:\/\/)?([a-z0-9-]+\.)+(com|cn|net|org|tv|edu|gov|me|io|cc)([/:?#]|$)/i.test(s)) {
         var url = /^https?:\/\//i.test(s) ? s : "http://" + s;
-        if (/^(https?:\/\/)?(www\.)?baidu\.com\/?$/.test(url)) return { kind: "baidu", url: url };
+        if (/^(https?:\/\/)?(www\.)?baidu\.com\/?$/.test(url)) return { kind: "baidu", url: "http://www.baidu.com" };
+        if (/baidu\.com\/s/i.test(url) && /[?&]wd=/.test(url)) {
+          try {
+            var wdq = decodeURIComponent((url.match(/[?&]wd=([^&]+)/) || [])[1] || "").replace(/\+/g, " ");
+            return { kind: "baiduSearch", query: wdq, url: url, tabUrl: url };
+          } catch (e) {}
+        }
         return { kind: "external", url: url, title: url };
       }
       // 否则当作百度关键词搜索
@@ -516,11 +653,28 @@
       onClose: function() { closeDD(); }
     });
     apiRef = api;
+    api.setTitle("百度一下，你就知道 - Microsoft Internet Explorer");
     return api;
   }
 
   window.RetroApps = {
     openHero: openHero,
-    openIE: openIE
+    openIE: openIE,
+    playTrackAt: function(arg) {
+      function go() {
+        if (!window.HeroPlayTrackAt) { openHero(); }
+        setTimeout(function() { if (window.HeroPlayTrackAt) window.HeroPlayTrackAt(arg); }, 200);
+      }
+      if (window.HeroPlayTrackAt) {
+        var md = mediaData().musicTracks || [];
+        for (var i = 0; i < md.length; i++) if (md[i].url === arg) { window.HeroPlayTrackAt(i); return; }
+      }
+      openHero();
+      setTimeout(function() {
+        if (!window.HeroPlayTrackAt) return;
+        var md2 = mediaData().musicTracks || [];
+        for (var j = 0; j < md2.length; j++) if (md2[j].url === arg) window.HeroPlayTrackAt(j);
+      }, 350);
+    }
   };
 })();
