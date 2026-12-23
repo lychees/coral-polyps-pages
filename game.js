@@ -167,6 +167,7 @@ function ensureRoot() {
         '<button class="hg-tb-btn hg-m-only" id="hgBtnRules">📜 本关守则</button>' +
         '<button class="hg-tb-btn" id="hgBtnSound">♪ 声音:开</button>' +
         '<button class="hg-tb-btn" id="hgBtnMap">📅 记忆周表</button>' +
+        '<button class="hg-tb-btn" id="hgBtnBonus">🎁 特典</button>' +
         '<button class="hg-tb-btn" id="hgBtnDesk">🖥 去桌面看已解锁记录</button>' +
         '<button class="hg-tb-btn" id="hgBtnTitle">⏏ 返回登录页</button>' +
       '</div>' +
@@ -191,6 +192,7 @@ function ensureRoot() {
     this.textContent = muted ? "♪ 声音:关" : "♪ 声音:开";
   });
   document.getElementById("hgBtnMap").addEventListener("click", function() { sfxTick(); openLevelMap(); });
+  document.getElementById("hgBtnBonus").addEventListener("click", function() { if (window.HGBonus) window.HGBonus.open(); });
   document.getElementById("hgBtnDesk").addEventListener("click", function() { sfxTick(); exitToDesktop(null); });
   document.getElementById("hgBtnTitle").addEventListener("click", function() {
     if (confirm("返回登录页？已解锁的周与关卡进度会自动保留。")) location.reload();
@@ -937,6 +939,7 @@ function onLevelCleared() {
   clearTimers();
   var w = cur.level;
   var c = getCleared();
+  var isFirstClear = c.indexOf(w.idx) < 0;
   if (c.indexOf(w.idx) < 0) c.push(w.idx);
   c.sort(function(a, b) { return a - b; });
   setCleared(c);
@@ -960,18 +963,24 @@ function onLevelCleared() {
       '<div class="hg-kv"><b>' + unlockedMondays().length + ' / 28</b>累计解锁周数</div>' +
     '</div>';
   if (samplesHTML) html += '<div style="background:rgba(255,255,255,.04);border-left:3px solid #4d8bd6;padding:8px 12px;margin:10px 0;">' + samplesHTML + '</div>';
+  var drops = (window.HGBonus && window.HGBonus.dropsForWeek) ? window.HGBonus.dropsForWeek(w.idx) : { cos: 0, art: 0 };
+  if (drops.cos || drops.art) {
+    html += '<div style="margin-top:12px;padding:10px 13px;background:linear-gradient(90deg,rgba(80,50,120,.35),rgba(30,80,120,.3));border:1px solid #9b7be8;border-radius:5px;color:#ffe6b8;font-size:13px;line-height:1.65;">🎁 <b>本周特典掉落！</b> 第 ' + w.idx + ' 关关联的相册内容已解锁：<b>📷 Cos 照片 ' + drops.cos + ' 张</b>、<b>🎨 Ema 画作 ' + drops.art + ' 张</b>。<br><span style="font-size:11.5px;color:#cbb8f0;">' + (isFirstClear ? '首次通关奖励已永久写入相册，点击下方「特典相册」查看。' : '本关特典已在相册中处于解锁状态。') + '</span></div>';
+  }
   var nextW = null;
   var ls = LEVELS();
   for (var i = 0; i < ls.length; i++) if (ls[i].idx === w.idx + 1) nextW = ls[i];
   html += '<div class="hg-modal-btns">' +
     '<button class="hg-next-btn" id="hgWinNext">▶ 进入下一关：第 ' + nextW.idx + ' 周 · ' + esc(nextW.title) + '</button>' +
     '<button class="hg-tb-btn" id="hgWinDesk" style="padding:8px 14px;">🖥 打开 XP 桌面翻阅本周</button>' +
+    '<button class="hg-tb-btn" id="hgWinBonus" style="padding:8px 14px;">🎁 特典相册</button>' +
     '<button class="hg-tb-btn" id="hgWinMap" style="padding:8px 14px;">📅 记忆周表</button>' +
   '</div></div>';
   openModalHTML(html, false);
   document.getElementById("hgWinNext").addEventListener("click", function() { startLevel(nextW.idx); });
   document.getElementById("hgWinDesk").addEventListener("click", function() { exitToDesktop(w.monday); });
   document.getElementById("hgWinMap").addEventListener("click", function() { openLevelMap(); });
+  var wbBtn = document.getElementById("hgWinBonus"); if (wbBtn) wbBtn.addEventListener("click", function() { if (window.HGBonus) window.HGBonus.open(); });
 }
 
 function showGameOver() {
@@ -1158,6 +1167,9 @@ function addDevDesktopIcon() {
 }
 
 window.HGGame = {
+  isDevMode: function() { return isDev(); },
+  getClearedList: function() { return getCleared(); },
+  playLevel: function(idx) { startLevel(idx); },
   installFilter: installFilter,
   unlockedMondays: unlockedMondays,
   startPlay: startPlay,
