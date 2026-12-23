@@ -407,6 +407,9 @@ function startLevel(idx) {
   document.getElementById("hgTopBadge").textContent = "第 " + w.idx + " / 28 周 · " + w.monday + " 记忆周";
   renderRulesPanel(w);
   showLevelIntro(w);
+  if (window.RetroApps && window.RetroApps.startWeeklyBgm) {
+    try { window.RetroApps.startWeeklyBgm(w.idx); } catch (e) {}
+  }
 }
 
 function renderRulesPanel(w) {

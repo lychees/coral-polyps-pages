@@ -245,7 +245,7 @@ function createWindow(opt) {
   bodyWrap.appendChild(opt.body);
 
   var api = {
-    id: id, el: w, minimized: false, maximized: false,
+    id: id, el: w, minimized: false, maximized: false, onClose: opt.onClose || null,
     setTitle: function(t) {
       w.querySelector(".wt-text").textContent = t;
       if (taskBtns[id]) taskBtns[id].querySelector(".tb-text").textContent = t;

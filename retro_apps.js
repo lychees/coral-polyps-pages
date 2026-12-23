@@ -21,18 +21,155 @@
   }
 
   /* ==================== 豪杰超级解霸 3000 ==================== */
-  function openHero() {
-    var data = mediaData();
-    var tracks = (data.musicTracks || []).slice();
+  var heroAudio = null, heroCurIdx = 0, heroLoopMode = "list";
+  var heroBgmWeek = 0, heroLastBgmTrack = -1;
+  var heroUI = null, heroWinApi = null, heroToastEl = null;
+
+  function heroTracks() { return mediaData().musicTracks || []; }
+
+  function ensureHeroAudio() {
+    if (heroAudio) return heroAudio;
+    heroAudio = document.createElement("audio");
+    heroAudio.preload = "auto";
+    heroAudio.volume = 0.8;
+    function fireUI() { if (heroUI) { try { heroUI(); } catch (e) {} } }
+    heroAudio.addEventListener("play", fireUI);
+    heroAudio.addEventListener("playing", fireUI);
+    heroAudio.addEventListener("pause", fireUI);
+    heroAudio.addEventListener("ended", function() {
+      var tracks = heroTracks();
+      if (heroLoopMode === "one") { heroAudio.currentTime = 0; heroAudio.play(); }
+      else if (heroLoopMode === "shuffle" && tracks.length) { heroPlayTrack(Math.floor(Math.random() * tracks.length), true); }
+      else if (tracks.length) {
+        if (heroCurIdx + 1 < tracks.length) heroPlayTrack(heroCurIdx + 1, true);
+        else heroPlayTrack(0, false);
+      }
+      fireUI();
+    });
+    heroAudio.addEventListener("loadedmetadata", fireUI);
+    heroAudio.addEventListener("timeupdate", fireUI);
+    heroAudio.addEventListener("error", fireUI);
+    return heroAudio;
+  }
+
+  function heroTryPauseBootMusic() {
+    var ba = document.getElementById("bootMusicAudio");
+    if (ba && !ba.paused) { try { ba.pause(); } catch (e) {} }
+  }
+
+  function heroPlayTrack(i, autoplay) {
+    var tracks = heroTracks();
+    if (!tracks.length) return;
+    var a = ensureHeroAudio();
+    heroCurIdx = ((i % tracks.length) + tracks.length) % tracks.length;
+    a.loop = (heroLoopMode === "one");
+    a.src = tracks[heroCurIdx].url;
+    a.load();
+    if (autoplay !== false) {
+      heroTryPauseBootMusic();
+      var p = a.play();
+      if (p && p.catch) p.catch(function() {});
+    }
+    if (heroUI) heroUI();
+  }
+
+  function weeklyCandidates(weekIdx) {
+    var tracks = heroTracks(), out = [];
+    for (var i = 0; i < tracks.length; i++) {
+      var ws = tracks[i].weeks || [];
+      if (ws.indexOf(weekIdx) >= 0) out.push(i);
+    }
+    return out;
+  }
+
+  function hideHeroToast() {
+    if (heroToastEl && heroToastEl.parentNode) heroToastEl.parentNode.removeChild(heroToastEl);
+    heroToastEl = null;
+  }
+
+  function showHeroToast(weekIdx, track) {
+    hideHeroToast();
+    var d = document.createElement("div");
+    d.id = "heroBgmToast";
+    d.style.cssText = "position:fixed;right:12px;bottom:50px;width:276px;max-width:calc(100vw - 24px);z-index:100000;background:#ece9d8;border:1px solid #0b5cb8;box-shadow:2px 3px 10px rgba(0,0,0,.45);font-family:'宋体',SimSun,sans-serif;font-size:12px;color:#222;border-radius:4px 4px 0 0;overflow:hidden;";
+    d.innerHTML =
+      '<div style="background:linear-gradient(90deg,#0058ee,#3a93ff);color:#fff;padding:4px 8px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;">' +
+        '<span>📀 超级解霸 · 第 ' + weekIdx + ' 周随机 BGM</span>' +
+        '<span id="hbtHide" title="收起提示（音乐继续播放）" style="cursor:pointer;padding:0 4px;">✕</span></div>' +
+      '<div style="padding:8px 10px;line-height:1.5;">' +
+        '<div style="font-weight:bold;color:#0046b8;word-break:break-word;">♪ ' + esc(track.title || "") + '</div>' +
+        '<div style="color:#666;font-size:11px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(track.artist || "") + '</div>' +
+        '<div style="color:#888;font-size:10.5px;margin-top:3px;">本周聊天出现过的曲目 · 单曲循环 · 音量 42%</div>' +
+        '<div style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap;">' +
+          '<button class="xp-btn" id="hbtOpen" style="font-size:11px;padding:2px 8px;">打开解霸</button>' +
+          '<button class="xp-btn" id="hbtRe" style="font-size:11px;padding:2px 8px;">🎲 换一首</button>' +
+          '<button class="xp-btn" id="hbtStop" style="font-size:11px;padding:2px 8px;">停止 BGM</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(d);
+    heroToastEl = d;
+    d.querySelector("#hbtHide").addEventListener("click", function(e) { e.stopPropagation(); hideHeroToast(); });
+    d.querySelector("#hbtOpen").addEventListener("click", function(e) { e.stopPropagation(); openHero({ autoplay: false }); });
+    d.querySelector("#hbtRe").addEventListener("click", function(e) { e.stopPropagation(); startWeeklyBgm(weekIdx, true); });
+    d.querySelector("#hbtStop").addEventListener("click", function(e) {
+      e.stopPropagation();
+      heroBgmWeek = 0;
+      if (heroAudio) { try { heroAudio.pause(); } catch (err) {} }
+      hideHeroToast();
+    });
+  }
+
+  function startWeeklyBgm(weekIdx, forceReroll) {
+    weekIdx = parseInt(weekIdx, 10) || 0;
+    if (!weekIdx) return null;
+    var cands = weeklyCandidates(weekIdx);
+    if (!cands.length) {
+      if (heroBgmWeek && heroAudio) { try { heroAudio.pause(); } catch (e) {} }
+      heroBgmWeek = 0;
+      hideHeroToast();
+      return null;
+    }
+    var ti = cands[Math.floor(Math.random() * cands.length)];
+    if (cands.length > 1) {
+      for (var k = 0; k < 8 && (ti === heroLastBgmTrack || (forceReroll && ti === heroCurIdx)); k++) {
+        ti = cands[Math.floor(Math.random() * cands.length)];
+      }
+    }
+    heroLastBgmTrack = ti;
+    heroBgmWeek = weekIdx;
+    heroLoopMode = "one";
+    var a = ensureHeroAudio();
+    a.volume = 0.42;
+    heroPlayTrack(ti, true);
+    showHeroToast(weekIdx, heroTracks()[ti]);
+    return { week: weekIdx, index: ti, title: heroTracks()[ti].title };
+  }
+
+  function stopWeeklyBgm() {
+    heroBgmWeek = 0;
+    if (heroAudio) { try { heroAudio.pause(); } catch (e) {} }
+    hideHeroToast();
+  }
+
+  function openHero(opts) {
+    opts = opts || {};
+    var tracks = heroTracks();
+    var a = ensureHeroAudio();
+    if (heroUI && heroWinApi) {
+      if (window.XPWindowManager && window.XPWindowManager.create) window.XPWindowManager.create({ id: "hero" });
+      if (opts.trackIdx != null) heroPlayTrack(opts.trackIdx, true);
+      return heroWinApi;
+    }
     var body = document.createElement("div");
     body.className = "hero-body";
 
     if (!tracks.length) {
       body.innerHTML = '<div style="color:#ffcf4a;padding:30px;text-align:center;">暂未载入音乐歌单数据（本地请确认 media_data.js 已加载）</div>';
-      createWin({ id: "hero", title: "豪杰超级解霸 3000", icon: "📀", width: 480, height: 300, body: body });
-      return;
+      heroWinApi = createWin({ id: "hero", title: "豪杰超级解霸 3000", icon: "📀", width: 480, height: 300, body: body });
+      return heroWinApi;
     }
 
+    var initVol = Math.round(a.volume * 100);
     body.innerHTML =
       '<div class="hero-banner"><div class="hero-logo">豪杰超级解霸<small>HERO SUPER VCD PLAYER 3000 · YLMF</small></div><div class="hero-cd" id="heroCD"></div></div>' +
       '<div class="hero-screen">' +
@@ -42,7 +179,7 @@
         '<div class="hero-lcd-bottom"><div class="hero-time"><span id="heroCurT">00:00</span><small>/ <span id="heroTotT">00:00</span></small></div><canvas class="hero-eq" id="heroEQ" width="180" height="34"></canvas></div>' +
       '</div>' +
       '<input type="range" class="hero-seek" id="heroSeek" min="0" max="1000" value="0" title="播放进度拖动">'
-      + '<div class="hero-vol-row"><span>🔊 音量</span><input type="range" class="hero-vol" id="heroVol" min="0" max="100" value="80"><span id="heroVolTxt" style="width:30px;text-align:right;">80</span></div>' +
+      + '<div class="hero-vol-row"><span>🔊 音量</span><input type="range" class="hero-vol" id="heroVol" min="0" max="100" value="' + initVol + '"><span id="heroVolTxt" style="width:30px;text-align:right;">' + initVol + '</span></div>' +
       '<div class="hero-pad">' +
         '<button class="hero-btn" id="hPrev" title="上一首"><span class="bic">⏮</span>上一曲</button>' +
         '<button class="hero-btn accent" id="hPlay" title="播放"><span class="bic">▶</span>播放</button>' +
@@ -54,171 +191,154 @@
       '<div class="hero-vol-row" style="justify-content:space-between;margin-top:-2px;">' +
         '<button class="xp-btn" id="hLoop" style="font-size:11px;padding:2px 10px;">循环：列表循环</button>' +
         '<button class="xp-btn" id="hMute" style="font-size:11px;padding:2px 10px;">静音：关</button>' +
-        '<span style="color:#9fb1c4;font-size:11px;">双击条目播放 · 点 ▶ 立即响</span>' +
+        '<span style="color:#9fb1c4;font-size:11px;">单击条目播放 · 共 ' + tracks.length + ' 首</span>' +
       '</div>' +
       '<div class="hero-list-wrap" id="heroListWrap"></div>';
 
-    var audio = document.createElement("audio");
-    audio.preload = "auto";
-    audio.volume = 0.8;
-    body.appendChild(audio);
-
-    var curIdx = 0, loopMode = "list", seeking = false, eqRAF = null, bars = [];
+    var seeking = false, eqRAF = null, bars = [];
     for (var b = 0; b < 26; b++) bars.push(2 + Math.random() * 4);
 
     var listWrap = body.querySelector("#heroListWrap");
-    function renderList() {
-      listWrap.innerHTML = tracks.map(function(t, i) {
-        var durStr = t.durStr || "";
-        return '<div class="hero-trk' + (i === curIdx ? " on" : "") + '" data-ti="' + i + '">' +
-          '<span class="tno">' + (i === curIdx && !audio.paused ? "▶" : pad2(i + 1)) + '</span>' +
-          '<span class="tt">' + esc(t.title) + (durStr ? ' <span style="color:#7dc992;font-size:10px;">(' + durStr + ')</span>' : "") + '</span>' +
-          '<span class="tsrc">' + esc(t.source || "B站") + '</span></div>';
-      }).join("");
-      var rows = listWrap.querySelectorAll(".hero-trk");
-      for (var r = 0; r < rows.length; r++) {
-        rows[r].addEventListener("click", function() {
-          var ti = parseInt(this.getAttribute("data-ti"), 10);
-          if (ti === curIdx && !audio.paused) audio.pause();
-          else if (ti === curIdx && audio.currentTime > 0 && audio.paused && audio.src) audio.play();
-          else playTrack(ti, true);
-        });
-        rows[r].addEventListener("dblclick", function() { playTrack(parseInt(this.getAttribute("data-ti"), 10), true); });
+    listWrap.innerHTML = tracks.map(function(t, i) {
+      return '<div class="hero-trk" data-ti="' + i + '">' +
+        '<span class="tno">' + pad2(i + 1) + '</span>' +
+        '<span class="tt">' + esc(t.title) + '</span>' +
+        '<span class="tsrc">' + esc(t.source || "B站") + '</span></div>';
+    }).join("");
+    var rowEls = listWrap.querySelectorAll(".hero-trk");
+    for (var r = 0; r < rowEls.length; r++) {
+      rowEls[r].addEventListener("click", (function(ti) {
+        return function() {
+          heroBgmWeek = 0; hideHeroToast();
+          if (ti === heroCurIdx && !a.paused) a.pause();
+          else if (ti === heroCurIdx && a.paused && a.src && a.currentTime > 0) { heroTryPauseBootMusic(); a.play(); }
+          else heroPlayTrack(ti, true);
+        };
+      })(parseInt(rowEls[r].getAttribute("data-ti"), 10)));
+    }
+
+    function updateListUI() {
+      for (var i = 0; i < rowEls.length; i++) {
+        var on = (i === heroCurIdx);
+        rowEls[i].className = "hero-trk" + (on ? " on" : "");
+        var tno = rowEls[i].querySelector(".tno");
+        if (tno) tno.textContent = (on && !a.paused) ? "▶" : pad2(i + 1);
+        var tt = rowEls[i].querySelector(".tt");
+        if (tt && i === heroCurIdx && a.duration && isFinite(a.duration)) {
+          tracks[i].durStr = fmtTime(a.duration);
+          tt.innerHTML = esc(tracks[i].title) + ' <span style="color:#7dc992;font-size:10px;">(' + tracks[i].durStr + ')</span>';
+        }
       }
-      var onRow = listWrap.querySelector(".hero-trk.on");
-      if (onRow) { try { onRow.scrollIntoView({ block: "nearest" }); } catch (e) {} }
     }
 
     function updateLCD() {
-      var t = tracks[curIdx] || {};
-      body.querySelector("#heroTrkLabel").textContent = "TRK " + pad2(curIdx + 1) + "/" + pad2(tracks.length);
+      if (!document.body.contains(body)) return;
+      var t = tracks[heroCurIdx] || {};
+      body.querySelector("#heroTrkLabel").textContent = "TRK " + pad2(heroCurIdx + 1) + "/" + pad2(tracks.length);
       var marq = (t.title || "") + "   -   " + (t.artist || "") + "      ★      ";
       body.querySelector("#heroMarq").textContent = marq + marq;
       body.querySelector("#heroArtist").textContent = (t.artist || "") + "  ｜  " + (t.note || "");
-      body.querySelector("#heroCurT").textContent = fmtTime(audio.currentTime || 0);
-      var tot = (audio.duration && isFinite(audio.duration)) ? audio.duration : (t.durSec || 0);
+      body.querySelector("#heroCurT").textContent = fmtTime(a.currentTime || 0);
+      var tot = (a.duration && isFinite(a.duration)) ? a.duration : 0;
       body.querySelector("#heroTotT").textContent = tot ? fmtTime(tot) : "--:--";
-      body.querySelector("#heroCD").className = "hero-cd" + (!audio.paused ? " spinning" : "");
+      body.querySelector("#heroCD").className = "hero-cd" + (!a.paused ? " spinning" : "");
+      var led = body.querySelector("#heroLed"), st = body.querySelector("#heroStateTxt");
+      if (led && st) {
+        if (a.error) { led.className = "hero-led-dot"; st.textContent = "音频载入失败"; }
+        else if (!a.paused) { led.className = "hero-led-dot play"; st.textContent = heroBgmWeek ? ("本周 BGM 播放中") : "播放中"; }
+        else { led.className = "hero-led-dot pause"; st.textContent = a.currentTime > 0 ? "已暂停" : "就绪"; }
+      }
+      if (!seeking && a.duration && isFinite(a.duration)) {
+        body.querySelector("#heroSeek").value = Math.round(a.currentTime * 1000 / a.duration);
+      }
+      updateListUI();
     }
 
-    window.HeroPlayTrackAt = function(i) { playTrack(i, true); };
-    function playTrack(i, autoplay) {
-      curIdx = ((i % tracks.length) + tracks.length) % tracks.length;
-      var t = tracks[curIdx];
-      audio.src = t.url;
-      audio.load();
+    heroUI = function() {
+      if (!document.body.contains(body)) { heroUI = null; return; }
       updateLCD();
-      renderList();
-      if (autoplay !== false) {
-        tryPauseBootMusic();
-        var p = audio.play();
-        if (p && p.catch) p.catch(function() { setState("pause", "点 ▶ 播放"); });
-      }
-    }
+      var lb = body.querySelector("#hLoop");
+      if (lb) lb.textContent = "循环：" + (heroLoopMode === "list" ? "列表循环" : (heroLoopMode === "one" ? "单曲循环" : "随机播放"));
+    };
 
-    function setState(ledCls, txt) {
-      body.querySelector("#heroLed").className = "hero-led-dot" + (ledCls ? " " + ledCls : "");
-      body.querySelector("#heroStateTxt").textContent = txt;
-      updateLCD();
-    }
+    function clearManualBgm() { heroBgmWeek = 0; hideHeroToast(); }
 
-    function tryPauseBootMusic() {
-      var ba = document.getElementById("bootMusicAudio");
-      if (ba && !ba.paused) { try { ba.pause(); } catch (e) {} }
-    }
-
-    audio.addEventListener("play", function() { setState("play", "播放中"); renderList(); startEQ(); });
-    audio.addEventListener("pause", function() { setState("pause", "已暂停"); renderList(); });
-    audio.addEventListener("playing", function() { setState("play", "播放中"); });
-    audio.addEventListener("loadedmetadata", function() {
-      var t = tracks[curIdx];
-      if (t && audio.duration && isFinite(audio.duration)) {
-        t.durSec = audio.duration; t.durStr = fmtTime(audio.duration);
-      }
-      updateLCD(); renderList();
+    body.querySelector("#hPrev").addEventListener("click", function() { clearManualBgm(); heroPlayTrack(heroCurIdx - 1, true); });
+    body.querySelector("#hNext").addEventListener("click", function() { clearManualBgm(); heroPlayTrack(heroCurIdx + 1, true); });
+    body.querySelector("#hPlay").addEventListener("click", function() {
+      if (a.src && a.currentTime > 0 && a.paused) { heroTryPauseBootMusic(); a.play(); updateLCD(); }
+      else heroPlayTrack(heroCurIdx, true);
     });
-    audio.addEventListener("timeupdate", function() {
-      if (!seeking && audio.duration && isFinite(audio.duration)) {
-        body.querySelector("#heroSeek").value = Math.round(audio.currentTime * 1000 / audio.duration);
-      }
-      updateLCD();
+    body.querySelector("#hPause").addEventListener("click", function() { a.pause(); });
+    body.querySelector("#hStop").addEventListener("click", function() { clearManualBgm(); a.pause(); a.currentTime = 0; updateLCD(); });
+    body.querySelector("#hListT").addEventListener("click", function() {
+      listWrap.style.display = listWrap.style.display === "none" ? "" : "none";
     });
-    audio.addEventListener("ended", function() {
-      if (loopMode === "one") { audio.currentTime = 0; audio.play(); }
-      else if (loopMode === "shuffle") { playTrack(Math.floor(Math.random() * tracks.length), true); }
-      else {
-        if (curIdx + 1 < tracks.length) playTrack(curIdx + 1, true);
-        else playTrack(0, false);
-      }
+    body.querySelector("#hLoop").addEventListener("click", function() {
+      heroLoopMode = heroLoopMode === "list" ? "one" : (heroLoopMode === "one" ? "shuffle" : "list");
+      a.loop = (heroLoopMode === "one");
+      heroUI();
     });
-    audio.addEventListener("error", function() { setState("", "音频载入失败"); });
+    body.querySelector("#hMute").addEventListener("click", function() {
+      a.muted = !a.muted;
+      this.textContent = "静音：" + (a.muted ? "开" : "关");
+    });
+    body.querySelector("#heroSeek").addEventListener("input", function() {
+      seeking = true;
+      if (a.duration && isFinite(a.duration)) body.querySelector("#heroCurT").textContent = fmtTime(a.duration * this.value / 1000);
+    });
+    body.querySelector("#heroSeek").addEventListener("change", function() {
+      if (a.duration && isFinite(a.duration)) a.currentTime = a.duration * this.value / 1000;
+      seeking = false;
+    });
+    body.querySelector("#heroVol").addEventListener("input", function() {
+      a.volume = this.value / 100;
+      body.querySelector("#heroVolTxt").textContent = this.value;
+      a.muted = false; body.querySelector("#hMute").textContent = "静音：关";
+    });
 
     // Spectrum EQ animation
     var cv = body.querySelector("#heroEQ"), ctx = cv.getContext("2d");
-    function drawEQ(active) {
+    function loopEQ() {
+      if (!document.body.contains(cv)) { eqRAF = null; return; }
       ctx.clearRect(0, 0, cv.width, cv.height);
-      var n = bars.length, bw = cv.width / n;
+      var active = !a.paused && !a.ended, n = bars.length, bw = cv.width / n;
       for (var i = 0; i < n; i++) {
         if (active) bars[i] = Math.max(3, Math.min(30, bars[i] * 0.7 + Math.random() * 14));
         else bars[i] = Math.max(2, bars[i] * 0.85);
         ctx.fillStyle = bars[i] > 22 ? "#ffcf4a" : "#3dff7c";
         ctx.fillRect(i * bw + 1, cv.height - bars[i], Math.max(2, bw - 2), bars[i]);
       }
+      eqRAF = requestAnimationFrame(loopEQ);
     }
-    function startEQ() {
-      if (eqRAF) return;
-      function loop() {
-        if (!document.body.contains(cv)) { eqRAF = null; return; }
-        drawEQ(!audio.paused && !audio.ended);
-        if (audio.paused && bars.every(function(v) { return v < 2.2; })) { eqRAF = null; return; }
-        eqRAF = requestAnimationFrame(loop);
-      }
-      eqRAF = requestAnimationFrame(loop);
-    }
+    eqRAF = requestAnimationFrame(loopEQ);
 
-    body.querySelector("#hPrev").addEventListener("click", function() { playTrack(curIdx - 1, true); });
-    body.querySelector("#hNext").addEventListener("click", function() { playTrack(curIdx + 1, true); });
-    body.querySelector("#hPlay").addEventListener("click", function() {
-      if (audio.src && audio.currentTime > 0 && audio.paused) { tryPauseBootMusic(); audio.play(); }
-      else playTrack(curIdx, true);
-    });
-    body.querySelector("#hPause").addEventListener("click", function() { audio.pause(); });
-    body.querySelector("#hStop").addEventListener("click", function() { audio.pause(); audio.currentTime = 0; setState("", "已停止"); });
-    body.querySelector("#hListT").addEventListener("click", function() {
-      listWrap.style.display = listWrap.style.display === "none" ? "" : "none";
-    });
-    body.querySelector("#hLoop").addEventListener("click", function() {
-      loopMode = loopMode === "list" ? "one" : (loopMode === "one" ? "shuffle" : "list");
-      this.textContent = "循环：" + (loopMode === "list" ? "列表循环" : (loopMode === "one" ? "单曲循环" : "随机播放"));
-    });
-    body.querySelector("#hMute").addEventListener("click", function() {
-      audio.muted = !audio.muted;
-      this.textContent = "静音：" + (audio.muted ? "开" : "关");
-    });
-    body.querySelector("#heroSeek").addEventListener("input", function() {
-      seeking = true;
-      if (audio.duration && isFinite(audio.duration)) body.querySelector("#heroCurT").textContent = fmtTime(audio.duration * this.value / 1000);
-    });
-    body.querySelector("#heroSeek").addEventListener("change", function() {
-      if (audio.duration && isFinite(audio.duration)) audio.currentTime = audio.duration * this.value / 1000;
-      seeking = false;
-    });
-    body.querySelector("#heroVol").addEventListener("input", function() {
-      audio.volume = this.value / 100;
-      body.querySelector("#heroVolTxt").textContent = this.value;
-      audio.muted = false; body.querySelector("#hMute").textContent = "静音：关";
-    });
+    window.HeroPlayTrackAt = function(i) { clearManualBgm(); heroPlayTrack(typeof i === "number" ? i : heroCurIdx, true); };
 
-    renderList();
     var api = createWin({
       id: "hero", title: "豪杰超级解霸 3000 - 雨林木风音乐版", icon: "📀",
       width: 560, height: 650, x: 140, y: 50, body: body,
-      status: "豪杰超级解霸 · 支持列表/单曲/随机循环与本地音轨播放",
-      onClose: function() { try { audio.pause(); } catch (e) {} }
+      status: "豪杰超级解霸 · 支持列表/单曲/随机循环与每周随机 BGM",
+      onClose: function() {
+        heroUI = null; heroWinApi = null;
+        window.HeroPlayTrackAt = null;
+        if (!heroBgmWeek) { try { a.pause(); } catch (e) {} }
+      }
     });
-    updateLCD(); setState("", "已就绪");
-    // 打开窗口的这次点击就是用户手势，尝试直接播放第 1 首
-    playTrack(0, true);
+    heroWinApi = api;
+
+    if (opts.trackIdx != null) {
+      heroPlayTrack(opts.trackIdx, true);
+    } else if (a.src && !a.paused) {
+      heroUI();
+    } else if (a.src && a.currentTime > 0) {
+      heroTryPauseBootMusic();
+      var p0 = a.play();
+      if (p0 && p0.catch) p0.catch(function() {});
+      heroUI();
+    } else {
+      heroPlayTrack(heroCurIdx, true);
+    }
     return api;
   }
 
@@ -715,21 +835,22 @@ function openIE(defaultUrl) {
   window.RetroApps = {
     openHero: openHero,
     openIE: openIE,
+    startWeeklyBgm: startWeeklyBgm,
+    stopWeeklyBgm: stopWeeklyBgm,
+    weeklyCandidates: weeklyCandidates,
+    heroStatus: function() {
+      return { trackIdx: heroCurIdx, playing: !!(heroAudio && !heroAudio.paused), src: heroAudio ? heroAudio.src : "", loopMode: heroLoopMode, bgmWeek: heroBgmWeek, volume: heroAudio ? heroAudio.volume : 0 };
+    },
     playTrackAt: function(arg) {
-      function go() {
-        if (!window.HeroPlayTrackAt) { openHero(); }
-        setTimeout(function() { if (window.HeroPlayTrackAt) window.HeroPlayTrackAt(arg); }, 200);
+      var md = heroTracks(), found = -1;
+      for (var i = 0; i < md.length; i++) if (md[i].url === arg) { found = i; break; }
+      heroBgmWeek = 0; hideHeroToast();
+      if (found >= 0) {
+        if (heroUI && heroWinApi) heroPlayTrack(found, true);
+        else openHero({ trackIdx: found });
+      } else {
+        openHero();
       }
-      if (window.HeroPlayTrackAt) {
-        var md = mediaData().musicTracks || [];
-        for (var i = 0; i < md.length; i++) if (md[i].url === arg) { window.HeroPlayTrackAt(i); return; }
-      }
-      openHero();
-      setTimeout(function() {
-        if (!window.HeroPlayTrackAt) return;
-        var md2 = mediaData().musicTracks || [];
-        for (var j = 0; j < md2.length; j++) if (md2[j].url === arg) window.HeroPlayTrackAt(j);
-      }, 350);
     }
   };
 })();
