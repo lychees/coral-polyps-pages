@@ -33,10 +33,14 @@ function indexConvs() {
     var c = RAW.conversations[i];
     if (seen[c.id]) continue;
     seen[c.id] = true;
+    if (typeof window.GAME_FILTER_CONV === "function") {
+      c = window.GAME_FILTER_CONV(c);
+      if (!c) continue;
+    }
     c.msgs.sort(function(a, b) { return a.t - b.t; });
     allConvs.push(c); convMap[c.id] = c;
   }
-  for (var cid in store) {
+  if (!window.GAME_FILTER_CONV) for (var cid in store) {
     if (!convMap[cid]) continue;
     var cc = convMap[cid];
     for (var k = 0; k < store[cid].length; k++) {
@@ -1134,6 +1138,22 @@ function bootCoralQQ() {
   }
 }
 window.bootCoralQQ = bootCoralQQ;
+window.refreshGameWeeks = function() {
+  indexConvs();
+  if (openWins["calendar"]) closeWin("calendar");
+  for (var cid in chatStates) {
+    if (!convMap[cid]) continue;
+    var st = chatStates[cid];
+    st.to = convMap[cid].msgs.length;
+    st.from = Math.max(0, st.to - 80);
+    renderChatMessages(cid, { toBottom: true });
+  }
+  if (openWins["qq"] && openWins["qq"].refreshTree) openWins["qq"].refreshTree();
+};
+window.openWeekInChat = function(monday) {
+  var c = allConvs[0];
+  if (c) openChat(c.id, { date: monday });
+};
 if (!window.APP_DEFER_BOOT) {
   if (document.readyState === "complete" || document.readyState === "interactive") {
     bootCoralQQ();

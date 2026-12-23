@@ -364,6 +364,7 @@ mark { background: #ffff00; color: #000; }
   if (audio) audio.volume = 0.85;
 
   window.playBootMusic = function() {
+    if (window.GAME_AUDIO_LOCK) return false;
     if (!audio) return false;
     try {
       audio.currentTime = 0;
@@ -442,8 +443,11 @@ mark { background: #ffff00; color: #000; }
 })();
 </script>
 
-<script>window.PAGES_VER="1798054174";</script>
-<script src="boot_pages.js?v=1798054174"></script>
+<link rel="stylesheet" href="game.css">
+<script src="game_data.js"></script>
+<script src="game.js"></script>
+<script>window.PAGES_VER="1798055579";</script>
+<script src="boot_pages.js?v=1798055579"></script>
 <script>
 (function() {
   function bind(id) {
