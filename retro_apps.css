@@ -184,3 +184,9 @@
   .bd-input-wrap { width: 210px; max-width: 58%; }
   .bd-res-sbox .bd-input-wrap { width: 200px; }
 }
+.ie-fav-row { display: flex; align-items: flex-start; border-radius: 2px; }
+.ie-fav-row:hover { background: #d7e7ff; }
+.ie-fav-row .ie-fav-item { flex: 1; min-width: 0; }
+.ie-fav-row .ie-fav-item:hover { background: transparent; }
+.ie-fav-jbtn { flex: none; cursor: pointer; font-size: 11px; padding: 3px 3px 0 2px; text-decoration: none; opacity: 0.75; }
+.ie-fav-jbtn:hover { opacity: 1; background: #ffdca8; border-radius: 2px; }

@@ -225,7 +225,39 @@
   /* ==================== Internet Explorer 6 ==================== */
   var IE_ICON = '<span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:#eaf4ff;color:#1368e8;font-weight:900;font-style:italic;text-align:center;line-height:14px;font-size:12px;font-family:Georgia,serif;">e</span>';
 
-  function openIE(defaultUrl) {
+    function jumpFavToChat(f) {
+    if (!f) return;
+    var lv = 0;
+    try {
+      var weeks = window.HORROR_WEEKS || [];
+      var d = f.t ? new Date(f.t * 1000) : new Date(String(f.date || "") + "T12:00:00");
+      var dow = (d.getDay() + 6) % 7;
+      var mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow);
+      var mstr = mon.getFullYear() + "-" + ("0" + (mon.getMonth() + 1)).slice(-2) + "-" + ("0" + mon.getDate()).slice(-2);
+      for (var i = 0; i < weeks.length; i++) {
+        if (weeks[i].monday === mstr) { lv = weeks[i].idx; break; }
+      }
+    } catch (e) {}
+    var isDev = (window.HGGame && window.HGGame.isDevMode) ? window.HGGame.isDevMode() : (window.GAME_MODE === "dev");
+    var cleared = [];
+    try { cleared = JSON.parse(localStorage.getItem("hg_cleared_v1") || "[]"); } catch (e) {}
+    var isPlay = window.GAME_MODE === "play" || (!window.GAME_MODE && window.HGGame);
+    if (lv && isPlay && !isDev && cleared.indexOf(lv) < 0) {
+      if (window.confirm("这条分享发布于第 " + lv + " 周对应的关卡（第 " + lv + " 关），该周聊天尚未解锁。\n现在去挑战第 " + lv + " 关吗？")) {
+        var hr0 = document.getElementById("hgRoot");
+        if (hr0 && hr0.style.display !== "none" && window.HGGame && window.HGGame.hideOverlayForChat) window.HGGame.hideOverlayForChat();
+        if (window.HGGame && window.HGGame.playLevel) window.HGGame.playLevel(lv);
+      }
+      return;
+    }
+    var hr = document.getElementById("hgRoot");
+    if (hr && hr.style.display !== "none" && window.HGGame && window.HGGame.hideOverlayForChat) {
+      window.HGGame.hideOverlayForChat();
+    }
+    if (window.jumpToVideoChat) window.jumpToVideoChat(f.t || 0, f.bvid || "");
+  }
+
+function openIE(defaultUrl) {
     var data = mediaData();
     var favs = (data.biliFavorites || []).slice();
 
@@ -294,7 +326,7 @@
         if (kw && hay.indexOf(kw) < 0) continue;
         count++;
         var shortD = (f.date || "").slice(5);
-        html += '<a class="ie-fav-item" data-fvi="' + i + '" title="' + esc(f.title + "（" + (f.owner || "") + " · " + f.date + "）") + '">' + esc(f.title) + (shortD ? ' <span style="color:#8a94a0;text-decoration:none;font-size:10px;">[' + esc(shortD) + ']</span>' : "") + '</a>';
+        html += '<div class="ie-fav-row"><a class="ie-fav-item" data-fvi="' + i + '" title="' + esc(f.title + "（" + (f.owner || "") + " · " + f.date + "）") + '">' + esc(f.title) + (shortD ? ' <span style="color:#8a94a0;text-decoration:none;font-size:10px;">[' + esc(shortD) + ']</span>' : "") + '</a><span class="ie-fav-jbtn" data-fjump="' + i + '" title="跳转到分享这条视频的聊天记录">💬</span></div>';
       }
       html += '<div style="color:#888;font-size:10.5px;padding:6px 4px;">匹配 ' + count + ' / ' + favs.length + ' 条</div>';
       favList.innerHTML = html;
@@ -302,7 +334,14 @@
       for (var k = 0; k < items.length; k++) {
         items[k].addEventListener("click", function() {
           var f = favs[parseInt(this.getAttribute("data-fvi"), 10)];
-          if (f) navigateBili(f.bvid, f.title, f.page || 1, f.url);
+          if (f) navigateBili(f.bvid, f.title, f.page || 1, f.url, f.t);
+        });
+      }
+      var jbtns = favList.querySelectorAll("[data-fjump]");
+      for (var j = 0; j < jbtns.length; j++) {
+        jbtns[j].addEventListener("click", function(e) {
+          e.stopPropagation(); e.preventDefault();
+          jumpFavToChat(favs[parseInt(this.getAttribute("data-fjump"), 10)]);
         });
       }
       var allLink = favList.querySelector("[data-favall]");
@@ -455,7 +494,7 @@
             return '<div class="bd-res-item"><a href="javascript:void(0)" data-bfav="' + idx + '">' + esc(f.title) + '</a><div class="bd-res-url">www.bilibili.com  ·  ' + esc(f.owner || "") + '  ·  ' + esc(f.date || "") + '</div></div>';
           }).join('');
           fDiv.querySelectorAll("[data-bfav]").forEach(function(a) {
-            a.addEventListener("click", function() { var f = favs[parseInt(this.getAttribute("data-bfav"), 10)]; navigateBili(f.bvid, f.title, f.page || 1, f.url); });
+            a.addEventListener("click", function() { var f = favs[parseInt(this.getAttribute("data-bfav"), 10)]; navigateBili(f.bvid, f.title, f.page || 1, f.url, f.t); });
           });
         } else fDiv.innerHTML = '<div style="font-size:12px;color:#888;">收藏夹中暂无标题包含该词的 B 站视频。</div>';
         var tracks = (mediaData().musicTracks || []);
@@ -472,7 +511,7 @@
       }
     }
 
-    function renderBiliPage(bvid, title, page, extUrl) {
+    function renderBiliPage(bvid, title, page, extUrl, ts) {
       view.innerHTML = "";
       var wrap = document.createElement("div");
       wrap.className = "ie-bili-page";
@@ -481,7 +520,7 @@
       var ext = extUrl || ("https://www.bilibili.com/video/" + bvid + (p > 1 ? "?p=" + p : ""));
       wrap.innerHTML =
         '<div class="ie-bili-head"><span>📺 哔哩哔哩 · 收藏视频</span><span style="font-size:11px;font-weight:normal;">收藏夹内嵌播放</span></div>' +
-        '<div class="ie-bili-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:75%;">' + esc(title || bvid) + '</span><a href="' + esc(ext) + '" target="_blank">原站打开 ↗</a></div>';
+        '<div class="ie-bili-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;">' + esc(title || bvid) + '</span><span style="white-space:nowrap;"><a href="javascript:void(0)" id="ieBiliJumpChat" style="margin-right:10px;">💬 分享消息位置</a><a href="' + esc(ext) + '" target="_blank">原站打开 ↗</a></span></div>';
       var fr = document.createElement("iframe");
       fr.className = "ie-frame";
       fr.src = embed;
@@ -491,6 +530,15 @@
       fr.addEventListener("load", function() { setStatus("完成", 10); });
       wrap.appendChild(fr);
       view.appendChild(wrap);
+      var bj = wrap.querySelector("#ieBiliJumpChat");
+      if (bj) bj.addEventListener("click", function(e) {
+        e.preventDefault();
+        var target = null;
+        for (var i = 0; i < favs.length; i++) if (favs[i].bvid === bvid && ts && favs[i].t === ts) { target = favs[i]; break; }
+        if (!target) for (var j = 0; j < favs.length; j++) if (favs[j].bvid === bvid) { target = favs[j]; break; }
+        if (target) jumpFavToChat(target);
+        else if (window.jumpToVideoChat && ts) window.jumpToVideoChat(ts, bvid);
+      });
       if (apiRef) apiRef.setTitle((title || bvid).slice(0, 60) + " - Microsoft Internet Explorer");
     }
 
@@ -501,19 +549,26 @@
       var html = '<div class="ie-bili-head"><span>⭐ 收藏夹 - B站分享视频索引</span><span style="font-size:11px;font-weight:normal;">共 ' + favs.length + ' 个分享视频</span></div>' +
         '<div style="flex:1;overflow-y:auto;background:#fff;padding:10px 14px;font-family:\'宋体\',SimSun,sans-serif;">' +
         '<h3 style="color:#0b5cb8;margin:2px 0 8px;font-size:15px;">收藏夹链接列表（来自聊天记录中分享过的哔哩哔哩视频）</h3>' +
-        '<p style="color:#666;font-size:11px;margin:0 0 10px;">点击任意蓝色链接即可在 IE 浏览器内直接播放；点右侧日期可查看分享时间。</p>';
+        '<p style="color:#666;font-size:11px;margin:0 0 10px;">点击蓝色标题在 IE 内直接播放；点右侧 <b style="color:#d35400;">💬 聊天位置</b> 直接跳到珊瑚虫QQ里分享该视频的原始消息。</p>';
       favs.forEach(function(f, i) {
-        html += '<div style="padding:3px 0;border-bottom:1px dotted #d8e6f7;font-size:12px;">' +
-          '<span style="color:#999;width:28px;display:inline-block;">' + (i + 1) + '.</span>' +
-          '<a href="javascript:void(0)" data-ix="' + i + '" style="color:#0033cc;text-decoration:underline;font-weight:bold;">' + esc(f.title) + '</a>' +
-          '<span style="color:#888;font-size:10.5px;margin-left:8px;">' + esc(f.owner || "") + ' · ' + esc(f.date || "") + '</span></div>';
+        html += '<div style="padding:3px 0;border-bottom:1px dotted #d8e6f7;font-size:12px;display:flex;align-items:center;gap:6px;">' +
+          '<span style="color:#999;width:28px;flex:none;">' + (i + 1) + '.</span>' +
+          '<a href="javascript:void(0)" data-ix="' + i + '" style="color:#0033cc;text-decoration:underline;font-weight:bold;flex:1;min-width:0;">' + esc(f.title) + '</a>' +
+          '<span style="color:#888;font-size:10.5px;white-space:nowrap;">' + esc(f.owner || "") + ' · ' + esc(f.date || "") + '</span>' +
+          '<a href="javascript:void(0)" data-ixj="' + i + '" title="跳转到分享这条视频的聊天记录" style="color:#d35400;text-decoration:underline;font-size:11px;white-space:nowrap;font-weight:bold;">💬 聊天位置</a></div>';
       });
       html += '</div>';
       wrap.innerHTML = html;
+      wrap.querySelectorAll("[data-ixj]").forEach(function(a) {
+        a.addEventListener("click", function(e) {
+          e.stopPropagation(); e.preventDefault();
+          jumpFavToChat(favs[parseInt(this.getAttribute("data-ixj"), 10)]);
+        });
+      });
       var links = wrap.querySelectorAll("[data-ix]");
       for (var k = 0; k < links.length; k++) links[k].addEventListener("click", function() {
         var f = favs[parseInt(this.getAttribute("data-ix"), 10)];
-        navigateBili(f.bvid, f.title, f.page || 1, f.url);
+        navigateBili(f.bvid, f.title, f.page || 1, f.url, f.t);
       });
       view.appendChild(wrap);
       if (apiRef) apiRef.setTitle("收藏夹 - B站分享收藏 - Microsoft Internet Explorer");
@@ -540,14 +595,14 @@
       addrInput.value = p.url;
       if (p.kind === "baidu") renderBaiduHome("");
       else if (p.kind === "baiduSearch") renderBaiduHome(p.query, p.tabUrl);
-      else if (p.kind === "bili") renderBiliPage(p.bvid, p.title, p.page || 1, p.extUrl);
+      else if (p.kind === "bili") renderBiliPage(p.bvid, p.title, p.page || 1, p.extUrl, p.ts);
       else if (p.kind === "favindex") renderFavIndex();
       else renderExternal(p.url, p.title);
       closeDD();
     }
 
-    function navigateBili(bvid, title, page, extUrl) {
-      navigate({ kind: "bili", bvid: bvid, title: title, page: page || 1, extUrl: extUrl, url: extUrl || ("https://www.bilibili.com/video/" + bvid) });
+    function navigateBili(bvid, title, page, extUrl, ts) {
+      navigate({ kind: "bili", bvid: bvid, title: title, page: page || 1, extUrl: extUrl, ts: ts || 0, url: extUrl || ("https://www.bilibili.com/video/" + bvid) });
     }
     function navigateFavIndex() { navigate({ kind: "favindex", url: "about:favorites-bilibili" }); }
 
@@ -602,7 +657,7 @@
       dd.innerHTML = html;
       dd.classList.add("open");
       dd.querySelectorAll("[data-ddi]").forEach(function(el) {
-        el.addEventListener("click", function(e) { e.stopPropagation(); var f = favs[parseInt(this.getAttribute("data-ddi"), 10)]; navigateBili(f.bvid, f.title, f.page || 1, f.url); });
+        el.addEventListener("click", function(e) { e.stopPropagation(); var f = favs[parseInt(this.getAttribute("data-ddi"), 10)]; navigateBili(f.bvid, f.title, f.page || 1, f.url, f.t); });
       });
       dd.querySelectorAll("[data-dd]").forEach(function(el) {
         el.addEventListener("click", function(e) {

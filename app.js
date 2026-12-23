@@ -1225,6 +1225,73 @@ window.jumpToAlbumChat = function(ts, matchStem) {
     }
   }, 3600);
 };
+window.jumpToVideoChat = function(ts, bvid) {
+  var c = allConvs[0];
+  if (!c || !c.msgs.length) return;
+  ts = +ts || 0;
+  bvid = bvid || "";
+  var idx = -1, bestScore = -1;
+  for (var i = 0; i < c.msgs.length; i++) {
+    var m = c.msgs[i];
+    var dt = Math.abs(m.t - ts);
+    if (dt > 15) continue;
+    var score = 1000 - dt * 10;
+    if (m.t === ts) score += 5000;
+    if (bvid && String(m.text || "").indexOf(bvid) >= 0) score += 300;
+    if (m.text && m.text.length > 0) score += 50;
+    if (score > bestScore) { bestScore = score; idx = i; }
+  }
+  if (idx < 0) {
+    for (var j = 0; j < c.msgs.length; j++) if (c.msgs[j].t >= ts) { idx = j; break; }
+  }
+  if (idx < 0) idx = c.msgs.length - 1;
+  var targetT = c.msgs[idx].t;
+  openChat(c.id, {});
+  var wid = "chat_" + c.id;
+  if (openWins[wid] && openWins[wid].minimized) toggleMinimize(wid);
+  focusWin(wid);
+  var st = chatStates[c.id];
+  if (!st) return;
+  function place(flashIt) {
+    var pos = -1;
+    for (var q = 0; q < c.msgs.length; q++) {
+      var m = c.msgs[q];
+      if (m.t === targetT && (!bvid || String(m.text || "").indexOf(bvid) >= 0)) { pos = q; break; }
+      if (m.t === targetT && pos < 0) pos = q;
+    }
+    if (pos < 0) pos = idx;
+    st.from = Math.max(0, pos - 12);
+    st.to = Math.min(c.msgs.length, pos + 40);
+    renderChatMessages(c.id, {});
+    var area = st.body.querySelector(".cc-msg-area");
+    if (!area) return;
+    var el = area.querySelector('.cc-msg[data-idx="' + pos + '"]');
+    if (el) {
+      area.scrollTop = Math.max(0, el.offsetTop - area.offsetTop - Math.max(20, (area.clientHeight - el.offsetHeight) / 2));
+      if (flashIt) {
+        var olds = area.querySelectorAll(".flash");
+        for (var oi = 0; oi < olds.length; oi++) olds[oi].classList.remove("flash");
+        el.classList.add("flash");
+        el.style.outline = "3px solid #ff9900";
+        el.style.outlineOffset = "2px";
+        el.style.backgroundColor = "#fff4cc";
+      }
+    }
+  }
+  if (window.__jumpFlashTimer) clearTimeout(window.__jumpFlashTimer);
+  place(true);
+  setTimeout(function() { place(true); }, 700);
+  setTimeout(function() { place(true); }, 1600);
+  window.__jumpFlashTimer = setTimeout(function() {
+    var area2 = st.body && st.body.querySelector(".cc-msg-area");
+    if (area2) {
+      var fl = area2.querySelectorAll(".flash");
+      for (var k = 0; k < fl.length; k++) {
+        fl[k].classList.remove("flash"); fl[k].style.outline = ""; fl[k].style.backgroundColor = "";
+      }
+    }
+  }, 4200);
+};
 if (!window.APP_DEFER_BOOT) {
   if (document.readyState === "complete" || document.readyState === "interactive") {
     bootCoralQQ();
