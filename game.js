@@ -622,9 +622,11 @@ function renderAnomalyScene(sc) {
   var targets = 0;
   for (var i = 0; i < items.length; i++) if (items[i].target) targets++;
   cur.selected = {};
+  var selfNm = (window.CHAT_DATA && window.CHAT_DATA.self && window.CHAT_DATA.self.name) || "柯蕾特・アナスタシア";
   for (var j = 0; j < items.length; j++) {
     var it = items[j];
-    var h = msgHTML({ who: it.name === "系统" || it.name === "伪造系统" ? "sys" : "her", name: it.name, time: it.time, ip: it.ip, text: it.text }, 'data-ai="' + j + '"');
+    var who = it.who ? it.who : ((it.name === "系统" || it.name === "伪造系统") ? "sys" : (it.name === selfNm ? "me" : "her"));
+    var h = msgHTML({ who: who, name: it.name, time: it.time, ip: it.ip, text: it.text }, 'data-ai="' + j + '"');
     listEl.insertAdjacentHTML("beforeend", h);
   }
   var rows = listEl.querySelectorAll("[data-ai]");
