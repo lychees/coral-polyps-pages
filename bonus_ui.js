@@ -20,6 +20,7 @@
 .hg-alb-card:hover { border-color: #8cc6ff; transform: translateY(-1px); }
 .hg-alb-thumb { flex: none; height: 148px; background: #081321; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
 .hg-alb-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.hg-alb-zoombtn { position: absolute; right: 6px; bottom: 6px; background: rgba(8, 22, 42, .85); color: #ffe1a0; border: 1px solid rgba(255,220,140,.6); border-radius: 4px; font-size: 11px; padding: 3px 7px; cursor: pointer; line-height: 1.4; }
 .hg-alb-wtag { position: absolute; left: 6px; top: 6px; background: rgba(10, 30, 60, .85); color: #ffd98c; font-size: 10.5px; padding: 2px 6px; border-radius: 3px; }
 .hg-alb-by { position: absolute; right: 6px; top: 6px; font-size: 10.5px; padding: 2px 6px; border-radius: 3px; background: rgba(20,90,160,.88); color: #fff; }
 .hg-alb-by.me { background: rgba(25,120,70,.9); }
@@ -145,10 +146,11 @@
       if (isItemUnlocked(it)) {
         var vIdx = viewList.indexOf(it);
         var dShort = (it.date || "").slice(5).replace("-", "/");
-        gridHtml += '<div class="hg-alb-card" data-vidx="' + vIdx + '">' +
+        gridHtml += '<div class="hg-alb-card" data-vidx="' + vIdx + '" title="点击跳转到聊天中发这张图的位置">' +
           '<div class="hg-alb-thumb"><img src="' + esc(it.src) + '" loading="lazy" alt="">' +
           '<span class="hg-alb-wtag">第' + it.week + '周</span>' +
-          '<span class="hg-alb-by' + (it.byD === 1 ? " me" : "") + '">' + (it.byD === 1 ? "我发" : "Ema发") + '</span></div>' +
+          '<span class="hg-alb-by' + (it.byD === 1 ? " me" : "") + '">' + (it.byD === 1 ? "我发" : "Ema发") + '</span>' +
+          '<span class="hg-alb-zoombtn" data-zoom="' + vIdx + '" title="放大预览">🔍</span></div>' +
           '<div class="hg-alb-cap">' + esc(it.caption || "特典") + '</div>' +
           '<div class="hg-alb-dt">' + esc(it.date) + '</div>' +
           '</div>';
@@ -169,7 +171,7 @@
       '<div class="hg-alb-desc"><b>' + esc(alb.title || "") + '</b>：' + esc(alb.desc || "") + '<br>收录范围：' + esc(alb.rangeLabel || "前两个月") + ' ｜ 每张照片/画作随它所在那一周的关卡（第 W 关）通关而解锁。</div>' +
       '<div class="hg-alb-wfilter">' + wfHtml + '</div>' +
       '<div class="hg-alb-grid">' + gridHtml + '</div>' +
-      '<div class="hg-alb-foot"><span>点击已解锁卡片可放大查看（支持滚轮缩放与左右切换）</span><span>共 ' + items.length + ' 项 · 已解锁 ' + (curTab === "cos" ? cosN : artN) + ' 项</span></div>' +
+      '<div class="hg-alb-foot"><span>点击已解锁卡片跳到聊天原位置 · 点卡片右下角 🔍 放大预览</span><span>共 ' + items.length + ' 项 · 已解锁 ' + (curTab === "cos" ? cosN : artN) + ' 项</span></div>' +
       '</div>';
 
     document.getElementById("hgAlbClose").addEventListener("click", closeAlbum);
@@ -181,9 +183,24 @@
     for (var c = 0; c < chips.length; c++) chips[c].addEventListener("click", function() {
       curWeekFilter = parseInt(this.getAttribute("data-wf"), 10) || 0; renderModal();
     });
+    function goChat(it) {
+      closeAlbum();
+      var hr = document.getElementById("hgRoot");
+      if (hr && hr.style.display !== "none" && window.HGGame && window.HGGame.hideOverlayForChat) {
+        window.HGGame.hideOverlayForChat();
+      }
+      var stem = it.match_stem || String(it.src || "").split("/").pop().split(".")[0];
+      if (window.jumpToAlbumChat) window.jumpToAlbumChat(it.t, stem);
+    }
     var cards = ov.querySelectorAll("[data-vidx]");
-    for (var k = 0; k < cards.length; k++) cards[k].addEventListener("click", function() {
-      openLight(parseInt(this.getAttribute("data-vidx"), 10));
+    for (var k = 0; k < cards.length; k++) cards[k].addEventListener("click", function(e) {
+      var it = viewList[parseInt(this.getAttribute("data-vidx"), 10)];
+      if (it) goChat(it);
+    });
+    var zbtns = ov.querySelectorAll("[data-zoom]");
+    for (var z = 0; z < zbtns.length; z++) zbtns[z].addEventListener("click", function(e) {
+      e.stopPropagation();
+      openLight(parseInt(this.getAttribute("data-zoom"), 10));
     });
     var chals = ov.querySelectorAll("[data-golevel]");
     for (var g = 0; g < chals.length; g++) chals[g].addEventListener("click", function() {
@@ -213,7 +230,7 @@
         '<button class="hg-alb-nav next" id="hgAlbNext">›</button>' +
       '</div>' +
       '<div class="hg-alb-lbot"><div id="hgAlbLCap"></div><div class="hg-alb-lbtns">' +
-        '<button class="hg-alb-zbtn" id="hgAlbZOut">－</button><button class="hg-alb-zbtn" id="hgAlbZPct" style="min-width:68px;">100%</button><button class="hg-alb-zbtn" id="hgAlbZIn">＋</button><button class="hg-alb-zbtn" id="hgAlbZReset">适应</button>' +
+        '<button class="hg-alb-zbtn" id="hgAlbZOut">－</button><button class="hg-alb-zbtn" id="hgAlbZPct" style="min-width:68px;">100%</button><button class="hg-alb-zbtn" id="hgAlbZIn">＋</button><button class="hg-alb-zbtn" id="hgAlbZReset">适应</button><button class="hg-alb-zbtn" id="hgAlbLJumpBtn" style="background:#215d9e;border-color:#8bc6ff;font-weight:bold;">💬 定位到聊天</button>' +
       '</div></div>';
     document.getElementById("hgAlbLClose").addEventListener("click", closeLight);
     document.getElementById("hgAlbPrev").addEventListener("click", function() { stepLight(-1); });
@@ -222,6 +239,17 @@
     document.getElementById("hgAlbZOut").addEventListener("click", function() { setZoom(zoom / 1.25); });
     document.getElementById("hgAlbZReset").addEventListener("click", function() { setZoom(1); });
     document.getElementById("hgAlbZPct").addEventListener("click", function() { setZoom(1); });
+    document.getElementById("hgAlbLJumpBtn").addEventListener("click", function() {
+      var it = viewList[lightIdx];
+      if (!it) return;
+      closeAlbum();
+      var hr = document.getElementById("hgRoot");
+      if (hr && hr.style.display !== "none" && window.HGGame && window.HGGame.hideOverlayForChat) {
+        window.HGGame.hideOverlayForChat();
+      }
+      var stem = it.match_stem || String(it.src || "").split("/").pop().split(".")[0];
+      if (window.jumpToAlbumChat) window.jumpToAlbumChat(it.t, stem);
+    });
     document.getElementById("hgAlbStage").addEventListener("wheel", function(e) {
       e.preventDefault();
       setZoom(zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12));

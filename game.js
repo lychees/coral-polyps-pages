@@ -1170,6 +1170,7 @@ window.HGGame = {
   isDevMode: function() { return isDev(); },
   getClearedList: function() { return getCleared(); },
   playLevel: function(idx) { startLevel(idx); },
+  hideOverlayForChat: function() { exitToDesktop(null); },
   installFilter: installFilter,
   unlockedMondays: unlockedMondays,
   startPlay: startPlay,

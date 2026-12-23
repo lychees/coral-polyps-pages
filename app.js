@@ -1157,6 +1157,71 @@ window.openWeekInChat = function(monday) {
   var c = allConvs[0];
   if (c) openChat(c.id, { date: monday });
 };
+window.jumpToAlbumChat = function(ts, matchStem) {
+  var c = allConvs[0];
+  if (!c) return;
+  var stem = (matchStem || "").toLowerCase();
+  var idx = -1, bestDiff = 1e15;
+  for (var i = 0; i < c.msgs.length; i++) {
+    var m = c.msgs[i];
+    if (!m.imgs || !m.imgs.length) continue;
+    var hit = false;
+    if (stem) {
+      for (var k = 0; k < m.imgs.length; k++) {
+        if (String(m.imgs[k]).toLowerCase().indexOf(stem) >= 0) { hit = true; break; }
+      }
+    } else {
+      hit = Math.abs(m.t - ts) <= 2;
+    }
+    if (hit) {
+      var diff = Math.abs(m.t - ts);
+      if (diff < bestDiff) { bestDiff = diff; idx = i; if (diff === 0) break; }
+    }
+  }
+  if (idx < 0) {
+    for (var j = 0; j < c.msgs.length; j++) if (c.msgs[j].t >= ts) { idx = j; break; }
+  }
+  if (idx < 0) idx = Math.max(0, c.msgs.length - 1);
+  var targetT = c.msgs[idx].t;
+  openChat(c.id, {});
+  var st = chatStates[c.id];
+  if (!st) return;
+  function place(flashIt) {
+    var pos = -1;
+    for (var q = 0; q < c.msgs.length; q++) if (c.msgs[q].t === targetT && c.msgs[q].imgs && c.msgs[q].imgs.length) { pos = q; break; }
+    if (pos < 0) pos = idx;
+    st.from = Math.max(0, pos - 12);
+    st.to = Math.min(c.msgs.length, pos + 40);
+    renderChatMessages(c.id, {});
+    var area = st.body.querySelector(".cc-msg-area");
+    if (!area) return;
+    var el = area.querySelector('.cc-msg[data-idx="' + pos + '"]');
+    if (el) {
+      area.scrollTop = Math.max(0, el.offsetTop - area.offsetTop - Math.max(20, (area.clientHeight - el.offsetHeight) / 2));
+      if (flashIt) {
+        var olds = area.querySelectorAll(".flash");
+        for (var oi = 0; oi < olds.length; oi++) olds[oi].classList.remove("flash");
+        el.classList.add("flash");
+        el.style.outline = "3px solid #ff9900";
+        el.style.outlineOffset = "2px";
+        el.style.backgroundColor = "#fff4cc";
+      }
+    }
+  }
+  if (window.__jumpFlashTimer) clearTimeout(window.__jumpFlashTimer);
+  place(true);
+  setTimeout(function() { place(true); }, 700);
+  setTimeout(function() { place(true); }, 1600);
+  window.__jumpFlashTimer = setTimeout(function() {
+    var area2 = st.body && st.body.querySelector(".cc-msg-area");
+    if (area2) {
+      var fl = area2.querySelectorAll(".flash");
+      for (var k = 0; k < fl.length; k++) {
+        fl[k].classList.remove("flash"); fl[k].style.outline = ""; fl[k].style.backgroundColor = "";
+      }
+    }
+  }, 3600);
+};
 if (!window.APP_DEFER_BOOT) {
   if (document.readyState === "complete" || document.readyState === "interactive") {
     bootCoralQQ();
