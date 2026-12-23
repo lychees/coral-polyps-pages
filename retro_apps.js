@@ -636,18 +636,19 @@ function openIE(defaultUrl) {
       var wrap = document.createElement("div");
       wrap.className = "ie-bili-page";
       var p = page || 1;
-      var embed = "https://player.bilibili.com/player.html?bvid=" + encodeURIComponent(bvid) + "&page=" + p + "&autoplay=1";
+      var embed = "https://player.bilibili.com/player.html?bvid=" + encodeURIComponent(bvid) + "&page=" + p + "&autoplay=0";
       var ext = extUrl || ("https://www.bilibili.com/video/" + bvid + (p > 1 ? "?p=" + p : ""));
       wrap.innerHTML =
         '<div class="ie-bili-head"><span>📺 哔哩哔哩 · 收藏视频</span><span style="font-size:11px;font-weight:normal;">收藏夹内嵌播放</span></div>' +
-        '<div class="ie-bili-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;">' + esc(title || bvid) + '</span><span style="white-space:nowrap;"><a href="javascript:void(0)" id="ieBiliJumpChat" style="margin-right:10px;">💬 分享消息位置</a><a href="' + esc(ext) + '" target="_blank">原站打开 ↗</a></span></div>';
+        '<div class="ie-bili-sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%;">' + esc(title || bvid) + '</span><span style="white-space:nowrap;"><a href="javascript:void(0)" id="ieBiliJumpChat" style="margin-right:10px;">💬 分享消息位置</a><a href="' + esc(ext) + '" target="_blank">原站打开 ↗</a></span></div>' +
+        '<div style="flex:none;background:#fff8d6;border-bottom:1px solid #e2d48a;color:#7a5b00;font-size:11px;padding:3px 10px;font-family:宋体,SimSun,sans-serif;">🔊 已默认开启声音（未静音）：点击播放器左下角 ▶ 或画面即可有声播放（B 站自动播放会强制静音，故改为点击播放）。</div>';
       var fr = document.createElement("iframe");
       fr.className = "ie-frame";
       fr.src = embed;
       fr.allowFullscreen = true;
       fr.setAttribute("scrolling", "no");
-      setStatus("正在从哔哩哔哩加载播放器 (" + bvid + ")...", 5);
-      fr.addEventListener("load", function() { setStatus("完成", 10); });
+      setStatus("点击播放器 ▶ 即可有声播放（已默认非静音）", 5);
+      fr.addEventListener("load", function() { setStatus("完成 · 点击播放器 ▶ 有声播放（当前未静音）", 10); });
       wrap.appendChild(fr);
       view.appendChild(wrap);
       var bj = wrap.querySelector("#ieBiliJumpChat");
