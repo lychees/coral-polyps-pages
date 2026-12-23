@@ -963,9 +963,13 @@ function onLevelCleared() {
       '<div class="hg-kv"><b>' + unlockedMondays().length + ' / 28</b>累计解锁周数</div>' +
     '</div>';
   if (samplesHTML) html += '<div style="background:rgba(255,255,255,.04);border-left:3px solid #4d8bd6;padding:8px 12px;margin:10px 0;">' + samplesHTML + '</div>';
-  var drops = (window.HGBonus && window.HGBonus.dropsForWeek) ? window.HGBonus.dropsForWeek(w.idx) : { cos: 0, art: 0 };
-  if (drops.cos || drops.art) {
-    html += '<div style="margin-top:12px;padding:10px 13px;background:linear-gradient(90deg,rgba(80,50,120,.35),rgba(30,80,120,.3));border:1px solid #9b7be8;border-radius:5px;color:#ffe6b8;font-size:13px;line-height:1.65;">🎁 <b>本周特典掉落！</b> 第 ' + w.idx + ' 关关联的相册内容已解锁：<b>📷 Cos 照片 ' + drops.cos + ' 张</b>、<b>🎨 Ema 画作 ' + drops.art + ' 张</b>。<br><span style="font-size:11.5px;color:#cbb8f0;">' + (isFirstClear ? '首次通关奖励已永久写入相册，点击下方「特典相册」查看。' : '本关特典已在相册中处于解锁状态。') + '</span></div>';
+  var drops = (window.HGBonus && window.HGBonus.dropsForWeek) ? window.HGBonus.dropsForWeek(w.idx) : { cos: 0, art: 0, sticker: 0 };
+  var dropParts = [];
+  if (drops.cos) dropParts.push("📷 Cos " + drops.cos + " 张");
+  if (drops.sticker) dropParts.push("😺 表情包 " + drops.sticker + " 张");
+  if (drops.art) dropParts.push("🎨 Ema 画作 " + drops.art + " 张");
+  if (dropParts.length) {
+    html += '<div style="margin-top:12px;padding:10px 13px;background:linear-gradient(90deg,rgba(80,50,120,.35),rgba(30,80,120,.3));border:1px solid #9b7be8;border-radius:5px;color:#ffe6b8;font-size:13px;line-height:1.65;">🎁 <b>本周特典掉落！</b> 第 ' + w.idx + ' 关关联的特典已解锁：' + dropParts.join("、") + '。<br><span style="font-size:11.5px;color:#cbb8f0;">' + (isFirstClear ? '首次通关奖励已永久写入三组特典相册，点击下方「特典相册」查看。' : '本关特典已在相册中处于解锁状态。') + '</span></div>';
   }
   var nextW = null;
   var ls = LEVELS();

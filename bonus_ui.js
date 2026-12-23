@@ -52,7 +52,9 @@
   .hg-alb-title { font-size: 13px; height: 40px; }
   .hg-alb-x { width: 34px; height: 30px; font-size: 16px; }
   .hg-alb-tabs { padding: 8px 9px 5px; gap: 6px; }
-  .hg-alb-tab { padding: 7px 10px; font-size: 12px; flex: 1; text-align: center; }
+  .hg-alb-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hg-alb-tab { padding: 7px 4px; font-size: 11px; line-height: 1.3; text-align: center; white-space: normal; }
+  .hg-alb-devtag { grid-column: 1 / -1; }
   .hg-alb-devtag { margin-left: 0; width: 100%; text-align: center; font-size: 11px; }
   .hg-alb-desc { font-size: 11.5px; padding: 3px 10px 6px; }
   .hg-alb-wfilter { padding: 0 10px 8px; gap: 5px; }
@@ -93,10 +95,15 @@
     return clearedList().indexOf(it.week) >= 0;
   }
   function dropsForWeek(wIdx) {
-    var a = albums(), c = 0, t = 0;
-    for (var i = 0; i < (a.cos && a.cos.items || []).length; i++) if (a.cos.items[i].week === wIdx) c++;
-    for (var j = 0; j < (a.art && a.art.items || []).length; j++) if (a.art.items[j].week === wIdx) t++;
-    return { cos: c, art: t };
+    var a = albums(), out = { cos: 0, sticker: 0, art: 0, total: 0 };
+    for (var k in a) {
+      var arr = (a[k] && a[k].items) || [];
+      var n = 0;
+      for (var i = 0; i < arr.length; i++) if (arr[i].week === wIdx) n++;
+      out[k] = n;
+      out.total += n;
+    }
+    return out;
   }
 
   function closeAlbum() {
@@ -115,12 +122,19 @@
       document.body.appendChild(ov);
     }
     var a = albums();
-    var cosN = 0, artN = 0, i;
-    var ca = (a.cos && a.cos.items) || [], aa = (a.art && a.art.items) || [];
-    for (i = 0; i < ca.length; i++) if (isItemUnlocked(ca[i])) cosN++;
-    for (i = 0; i < aa.length; i++) if (isItemUnlocked(aa[i])) artN++;
-
-    if (curTab !== "cos" && curTab !== "art") curTab = "cos";
+    var cntMap = {};
+    var tabKeys = ["cos", "sticker", "art"];
+    for (var ek in a) if (tabKeys.indexOf(ek) < 0) tabKeys.push(ek);
+    var activeTabs = [];
+    for (var tki = 0; tki < tabKeys.length; tki++) {
+      var k0 = tabKeys[tki];
+      if (!a[k0] || !(a[k0].items || []).length) continue;
+      var arr0 = a[k0].items || [], unl0 = 0;
+      for (var i0 = 0; i0 < arr0.length; i0++) if (isItemUnlocked(arr0[i0])) unl0++;
+      cntMap[k0] = { unl: unl0, total: arr0.length };
+      activeTabs.push(k0);
+    }
+    if (!a[curTab] || activeTabs.indexOf(curTab) < 0) curTab = activeTabs[0] || "cos";
     var alb = a[curTab] || { title: "", desc: "", rangeLabel: "", items: [] };
     var items = alb.items || [];
 
@@ -129,8 +143,10 @@
     items.forEach(function(it) { if (weeks.indexOf(it.week) < 0) weeks.push(it.week); });
     weeks.sort(function(x, y) { return x - y; });
 
-    var tabHtml = '<button class="hg-alb-tab' + (curTab === "cos" ? " on" : "") + '" data-atab="cos">📷 两人 Cos 特典（' + cosN + '/' + ca.length + '）</button>' +
-                  '<button class="hg-alb-tab' + (curTab === "art" ? " on" : "") + '" data-atab="art">🎨 Ema 画作特典（' + artN + '/' + aa.length + '）</button>';
+    var tabHtml = activeTabs.map(function(k) {
+      var al = a[k] || {}, cm = cntMap[k] || { unl: 0, total: 0 };
+      return '<button class="hg-alb-tab' + (curTab === k ? " on" : "") + '" data-atab="' + esc(k) + '">' + esc(al.icon || "🎁") + ' ' + esc(al.title || k) + '（' + cm.unl + '/' + cm.total + '）</button>';
+    }).join("");
 
     var wfHtml = '<button class="hg-alb-wchip' + (curWeekFilter === 0 ? " on" : "") + '" data-wf="0">全部周</button>';
     weeks.forEach(function(w) {
@@ -166,12 +182,12 @@
     if (!shown.length) gridHtml = '<div style="grid-column:1/-1;text-align:center;color:#7f9bc0;padding:30px;">这组相册在收录范围内暂时还没有收录条目。</div>';
 
     ov.innerHTML = '<div class="hg-alb-win">' +
-      '<div class="hg-alb-title"><span>🎁 特典相册 · 第 1–9 关限定收藏</span><button class="hg-alb-x" id="hgAlbClose">✕</button></div>' +
+      '<div class="hg-alb-title"><span>🎁 特典相册 · 标签分类收藏</span><button class="hg-alb-x" id="hgAlbClose">✕</button></div>' +
       '<div class="hg-alb-tabs">' + tabHtml + (isDev() ? '<span class="hg-alb-devtag">开发者模式 · 默认全部解锁</span>' : '') + '</div>' +
       '<div class="hg-alb-desc"><b>' + esc(alb.title || "") + '</b>：' + esc(alb.desc || "") + '<br>收录范围：' + esc(alb.rangeLabel || "前两个月") + ' ｜ 每张照片/画作随它所在那一周的关卡（第 W 关）通关而解锁。</div>' +
       '<div class="hg-alb-wfilter">' + wfHtml + '</div>' +
       '<div class="hg-alb-grid">' + gridHtml + '</div>' +
-      '<div class="hg-alb-foot"><span>点击已解锁卡片跳到聊天原位置 · 点卡片右下角 🔍 放大预览</span><span>共 ' + items.length + ' 项 · 已解锁 ' + (curTab === "cos" ? cosN : artN) + ' 项</span></div>' +
+      '<div class="hg-alb-foot"><span>点击已解锁卡片跳到聊天原位置 · 点卡片右下角 🔍 放大预览</span><span>共 ' + items.length + ' 项 · 已解锁 ' + (cntMap[curTab] ? cntMap[curTab].unl : 0) + ' 项</span></div>' +
       '</div>';
 
     document.getElementById("hgAlbClose").addEventListener("click", closeAlbum);
@@ -323,7 +339,7 @@
 
   window.HGBonus = {
     open: function(which) {
-      if (which === "cos" || which === "art") curTab = which;
+      if (which && albums()[which]) curTab = which;
       curWeekFilter = 0;
       if (!document.getElementById(STYLE_ID)) {
         var st = document.createElement("style");
