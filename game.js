@@ -349,7 +349,7 @@ function showLevelIntro(w) {
     '<div class="hg-kv"><b>' + st.night + '</b>条深夜消息</div>' +
     '<div class="hg-kv"><b>' + st.recalls + '</b>次撤回提示</div>' +
     '</div>';
-  html += '<p class="hg-muted">玩法提示：左侧纸页是该周守则（随时对照），右侧珊瑚虫QQ 会播放重构情景。答错扣 1 点理智火苗（共 3 点）；火苗归零则本关重来。限时题请在倒计时结束前作答。</p>' +
+  html += '<p class="hg-muted">玩法提示：左侧纸页是本关专属守则（每周都不同，随时对照）。题型包含抉择、异常排查、流程排序、合规多选、篡改找茬与口令输入等。答错扣 1 点理智火苗（共 3 点），归零重打本关；口令题答错可当场修改重试。</p>' +
     '<div class="hg-modal-btns">' +
       '<button class="hg-next-btn" id="hgIntroStart">翻开守则 · 开始第 ' + w.idx + ' 周 ▶</button>' +
       '<button class="hg-tb-btn" id="hgIntroMap" style="padding:6px 14px;">返回记忆周表</button>' +
@@ -389,7 +389,7 @@ function renderRulesPanel(w) {
   document.getElementById("hgRuleHead").innerHTML = "《第 " + w.idx + " 周 · 深夜守则》<small>点击规则可高亮对照 · " + esc(w.wkTitle) + "</small>";
   var html = "";
   for (var i = 0; i < w.rules.length; i++) {
-    html += '<div class="hg-rule' + (i === 8 ? " r9" : "") + '" data-rule="' + (i + 1) + '"><b>【规则 ' + (i + 1) + "】</b>" + esc(w.rules[i]) + "</div>";
+    html += '<div class="hg-rule' + (i === 8 ? " r9" : "") + '" data-rule="' + (i + 1) + '"><b>【规则 ' + (i + 1) + "】</b>" + fmtRich(w.rules[i]) + "</div>";
   }
   list.innerHTML = html;
   var items = list.querySelectorAll(".hg-rule");
@@ -401,7 +401,7 @@ function renderRulesPanel(w) {
     });
   }
   var rn = document.getElementById("hgRedNote");
-  if (w.redNote) { rn.style.display = ""; rn.textContent = w.redNote; } else rn.style.display = "none";
+  if (w.redNote) { rn.style.display = ""; rn.innerHTML = fmtRich(w.redNote); } else rn.style.display = "none";
 }
 
 function buildQQShell(peerName, peerSub, weekLabel) {
@@ -431,6 +431,7 @@ function bindShakeBtn() {
 function fmtRich(s) {
   var out = esc(s);
   out = out.replace(/(https?:\/\/[^\s<]+)/g, '<span class="fake-url">$1</span>');
+  out = out.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
   return out;
 }
 
@@ -474,6 +475,14 @@ function renderScene() {
     renderAnomalyScene(sc);
   } else if (sc.kind === "timed") {
     renderTimedIntro(sc);
+  } else if (sc.kind === "order") {
+    renderOrderScene(sc);
+  } else if (sc.kind === "multi") {
+    renderMultiScene(sc);
+  } else if (sc.kind === "diff") {
+    renderDiffScene(sc);
+  } else if (sc.kind === "input") {
+    renderInputScene(sc);
   } else {
     renderChoiceScene(sc);
   }
@@ -526,7 +535,7 @@ function showChoicesPanel(panel, sc, secs) {
   }
   html += '<div class="hg-choices">';
   for (var k = 0; k < ch.length; k++) {
-    html += '<button class="hg-choice-btn" data-ci="' + k + '"><span class="hk">[' + (k + 1) + ']</span>' + esc(ch[k].t) + '</button>';
+    html += '<button class="hg-choice-btn" data-ci="' + k + '"><span class="hk">[' + (k + 1) + ']</span>' + fmtRich(ch[k].t) + '</button>';
   }
   html += '</div><div id="hgFbSlot"></div>';
   panel.innerHTML = html;
@@ -583,9 +592,22 @@ function handleAnswer(sc, choice, isTimed) {
     text = choice.fb || "";
   }
   var dead = cur.san <= 0;
-  var isTimedRounds = sc.kind === "timed";
+  var isTimedRounds = sc.isTimedRound || sc.kind === "timed";
   var nextLabel = dead ? "理智火苗已归零 · 查看结果" : (sc._lastRound ? "本周情景完成 ▶" : (isTimedRounds ? "下一波 ▶" : "继续 ▶"));
-  fbSlot.innerHTML = '<div class="hg-fb-box ' + (ok ? "ok" : "bad") + '"><b>' + (ok ? "✔ 判断正确" : "✖ 理智受损（-1 火苗）") + '</b><br>' + esc(text) +
+  var refBadge = "";
+  if (sc.ruleRefs && sc.ruleRefs.length) {
+    var rnames = [];
+    var ruleEls = document.querySelectorAll("#hgRuleList .hg-rule");
+    for (var q = 0; q < ruleEls.length; q++) ruleEls[q].classList.remove("hl");
+    for (var r = 0; r < sc.ruleRefs.length; r++) {
+      var rn = sc.ruleRefs[r];
+      rnames.push("规则 " + rn);
+      var el = document.querySelector('#hgRuleList .hg-rule[data-rule="' + rn + '"]');
+      if (el) { el.classList.add("hl"); if (!r) { try { el.scrollIntoView({ block: "nearest" }); } catch (e) {} } }
+    }
+    refBadge = '<div style="margin-bottom:5px;color:#ffd98c;font-weight:bold;">📌 对应本周守则：' + rnames.join("、") + '（左侧已高亮）</div>';
+  }
+  fbSlot.innerHTML = '<div class="hg-fb-box ' + (ok ? "ok" : "bad") + '">' + refBadge + '<b>' + (ok ? "✔ 判断正确" : "✖ 理智受损（-1 火苗）") + '</b><br>' + esc(text) +
     '<div class="hg-fb-next"><button class="hg-next-btn" id="hgFbNext">' + nextLabel + '</button></div></div>';
   var skip = document.getElementById("hgSkipAnim");
   if (skip) skip.style.visibility = "hidden";
@@ -609,9 +631,210 @@ function renderTimedRound(sc, ridx) {
   listEl.innerHTML = msgHTML({ who: r.who || "sys", name: r.name, text: r.text, time: r.clock }, "");
   listEl.scrollTop = listEl.scrollHeight;
   sfxQQ();
-  var subSc = { kind: "choice", prompt: "[" + (r.clock || "") + "] " + (r.prompt || ""), choices: r.choices, kindTag: r.kindTag, _lastRound: (ridx === sc.rounds.length - 1) };
+  var subSc = { kind: "choice", prompt: "[" + (r.clock || "") + "] " + (r.prompt || ""), choices: r.choices, kindTag: r.kindTag, ruleRefs: r.ruleRefs || sc.ruleRefs || [], isTimedRound: true, _lastRound: (ridx === sc.rounds.length - 1) };
   cur.afterRound = (ridx + 1 < sc.rounds.length) ? function() { renderTimedRound(sc, ridx + 1); } : null;
   showChoicesPanel(document.getElementById("hgPanel"), subSc, r.secs || 9);
+}
+
+function appendStaticMsgs(listEl, msgs) {
+  listEl.innerHTML = "";
+  for (var i = 0; i < (msgs || []).length; i++) {
+    listEl.insertAdjacentHTML("beforeend", msgHTML(msgs[i]));
+  }
+  listEl.scrollTop = listEl.scrollHeight;
+}
+function hideSkipAnim() {
+  var s = document.getElementById("hgSkipAnim");
+  if (s) s.style.visibility = "hidden";
+}
+
+function renderOrderScene(sc) {
+  cur.afterRound = null;
+  appendStaticMsgs(document.getElementById("hgMsgList"), sc.msgs || []);
+  hideSkipAnim();
+  var steps = sc.steps || [];
+  var poolOrder = steps.map(function(_, i) { return i; });
+  for (var i = poolOrder.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = poolOrder[i]; poolOrder[i] = poolOrder[j]; poolOrder[j] = t;
+  }
+  var used = {}, seq = [], answered = false;
+  var panel = document.getElementById("hgPanel");
+  function draw() {
+    var seqHtml = seq.length ? seq.map(function(stIdx, pos) {
+      return '<button type="button" class="hg-seq-chip" data-seq="' + pos + '" title="点击移除这一步">' + (pos + 1) + '. ' + esc(steps[stIdx]) + '</button>';
+    }).join('<span class="hg-seq-arrow">→</span>') : '<span style="color:#7f9bbb;">（依次点击下方卡片排入顺序，点已排入项可撤回）</span>';
+    var poolHtml = poolOrder.map(function(stIdx) {
+      return '<button type="button" class="hg-pool-item' + (used[stIdx] ? " used" : "") + '" data-pool="' + stIdx + '"' + (used[stIdx] ? " disabled" : "") + '>' + esc(steps[stIdx]) + '</button>';
+    }).join("");
+    panel.innerHTML = '<div class="hg-prompt">' + esc(sc.prompt || "请按规则排出正确顺序") + '</div>' +
+      '<div class="hg-seq-box"><div class="hg-seq-label">当前执行顺序：</div><div class="hg-seq-line">' + seqHtml + '</div></div>' +
+      '<div class="hg-pool-wrap">' + poolHtml + '</div>' +
+      '<div class="hg-anom-actions" style="margin-top:8px;"><span>已排 ' + seq.length + ' / ' + steps.length + ' 步</span>' +
+      '<button class="hg-next-btn" id="hgOrderOk"' + (seq.length === steps.length ? '' : ' disabled style="opacity:.45;cursor:default;"') + '>确认执行顺序</button>' +
+      '<button class="hg-tb-btn" id="hgOrderReset">重置</button></div><div id="hgFbSlot"></div>';
+
+    var chips = panel.querySelectorAll("[data-seq]");
+    for (var a = 0; a < chips.length; a++) chips[a].addEventListener("click", function() {
+      if (answered) return;
+      var pos = parseInt(this.getAttribute("data-seq"), 10);
+      delete used[seq[pos]];
+      seq.splice(pos, 1);
+      sfxTick();
+      draw();
+    });
+    var items = panel.querySelectorAll("[data-pool]");
+    for (var b = 0; b < items.length; b++) items[b].addEventListener("click", function() {
+      if (answered) return;
+      var idx = parseInt(this.getAttribute("data-pool"), 10);
+      if (used[idx]) return;
+      used[idx] = true; seq.push(idx); sfxTick(); draw();
+    });
+    document.getElementById("hgOrderReset").addEventListener("click", function() { used = {}; seq = []; sfxTick(); draw(); });
+    document.getElementById("hgOrderOk").addEventListener("click", function() {
+      if (seq.length !== steps.length) return;
+      if (answered) return;
+      answered = true;
+      var ok = true;
+      for (var k = 0; k < steps.length; k++) if (steps[seq[k]] !== steps[k]) ok = false;
+      var rightOrder = steps.map(function(s, i) { return (i + 1) + ") " + s; }).join("  →  ");
+      handleAnswer(sc, { ok: ok, fb: (ok ? (sc.why || "顺序完全正确。") : (sc.why || "") + "\n正确执行顺序：\n" + rightOrder) }, false);
+    });
+  }
+  draw();
+}
+
+function renderMultiScene(sc) {
+  cur.afterRound = null;
+  appendStaticMsgs(document.getElementById("hgMsgList"), sc.msgs || []);
+  hideSkipAnim();
+  var opts = sc.options || [];
+  var sel = {}, answered = false;
+  var panel = document.getElementById("hgPanel");
+  var targetCount = 0;
+  for (var i = 0; i < opts.length; i++) if (opts[i].ok) targetCount++;
+
+  function draw() {
+    var oHtml = opts.map(function(o, idx) {
+      return '<button type="button" class="hg-multi-opt' + (sel[idx] ? " sel" : "") + '" data-mi="' + idx + '"><span class="hg-mbox">' + (sel[idx] ? "☑" : "☐") + '</span>' + fmtRich(o.t) + '</button>';
+    }).join("");
+    panel.innerHTML = '<div class="hg-prompt">' + esc(sc.prompt || "勾选所有符合守则的选项") + '</div>' +
+      '<div class="hg-multi-list">' + oHtml + '</div>' +
+      '<div class="hg-anom-actions" style="margin-top:8px;"><span>已勾选</span><button class="hg-next-btn" id="hgMultiOk">确认勾选</button><button class="hg-tb-btn" id="hgMultiClr">清空</button></div><div id="hgFbSlot"></div>';
+    var btns = panel.querySelectorAll("[data-mi]");
+    for (var a = 0; a < btns.length; a++) btns[a].addEventListener("click", function() {
+      if (answered) return;
+      var idx = this.getAttribute("data-mi");
+      sel[idx] = !sel[idx];
+      sfxTick(); draw();
+    });
+    document.getElementById("hgMultiClr").addEventListener("click", function() { sel = {}; draw(); });
+    document.getElementById("hgMultiOk").addEventListener("click", function() {
+      if (answered) return;
+      answered = true;
+      var ok = true, detail = [];
+      for (var k = 0; k < opts.length; k++) {
+        var s = !!sel[k], t = !!opts[k].ok;
+        if (s !== t) ok = false;
+        if (opts[k].ok) detail.push("✔ 应选：" + opts[k].t.slice(0, 26));
+      }
+      var msg = ok ? (sc.why || "全部合规项勾选正确，没有多选违规项。") : ((sc.why ? sc.why + "\n" : "") + "勾选有误（应勾选共 " + targetCount + " 项）。\n应选清单：\n" + detail.join("\n"));
+      handleAnswer(sc, { ok: ok, fb: msg }, false);
+    });
+  }
+  draw();
+}
+
+function renderDiffScene(sc) {
+  cur.afterRound = null;
+  var listEl = document.getElementById("hgMsgList");
+  listEl.innerHTML = '<div class="hg-ref-orig"><b>📁 本地存档原句：</b>' + fmtRich(sc.original || "") + '</div>';
+  var chunks = sc.chunks || [];
+  var spans = chunks.map(function(c, i) {
+    return '<span class="hg-chunk" data-ch="' + i + '" title="点击选中这段">' + esc(c) + '</span>';
+  }).join("");
+  var isMeDiff = sc.who === "me";
+  var avaHtml = isMeDiff
+    ? '<img class="hg-m-ava" src="avatars/251815992.jpg" onerror="this.style.visibility=\'hidden\'">'
+    : '<img class="hg-m-ava" src="avatars/3225326988.jpg" onerror="this.style.visibility=\'hidden\'">';
+  listEl.insertAdjacentHTML("beforeend", '<div class="hg-msg ' + (isMeDiff ? "me" : "her") + '">' + avaHtml + '<div class="hg-m-body"><div class="hg-m-meta">' + (isMeDiff ? "当前窗口（我的消息）" : "当前窗口显示") + '（点击片段选择篡改处）</div><div class="hg-m-bub" style="font-size:14px;">' + spans + '</div></div></div>');
+  hideSkipAnim();
+  var selIdx = -1, answered = false;
+  var panel = document.getElementById("hgPanel");
+  function drawPanel() {
+    panel.innerHTML = '<div class="hg-prompt">' + esc(sc.prompt || "找出与存档原句不一致的片段") + '</div>' +
+      '<div class="hg-anom-actions"><span id="hgDiffCur">' + (selIdx >= 0 ? ("已选第 " + (selIdx + 1) + " 段：" + chunks[selIdx]) : "尚未选择片段（点击上方气泡里的片段）") + '</span>' +
+      '<button class="hg-next-btn" id="hgDiffOk"' + (selIdx >= 0 ? '' : ' disabled style="opacity:.45;"') + '>确认标记</button></div><div id="hgFbSlot"></div>';
+    document.getElementById("hgDiffOk").addEventListener("click", function() {
+      if (selIdx < 0 || answered) return;
+      answered = true;
+      var ok = selIdx === sc.target;
+      handleAnswer(sc, { ok: ok, fb: (ok ? (sc.why || "找茬成功！") : "") + (sc.diffInfo ? ((ok ? "\n" : "解析：") + sc.diffInfo) : "") }, false);
+    });
+  }
+  var nodes = listEl.querySelectorAll(".hg-chunk");
+  for (var i = 0; i < nodes.length; i++) nodes[i].addEventListener("click", function() {
+    if (answered) return;
+    for (var j = 0; j < nodes.length; j++) nodes[j].classList.remove("sel");
+    this.classList.add("sel");
+    selIdx = parseInt(this.getAttribute("data-ch"), 10);
+    sfxTick();
+    drawPanel();
+  });
+  drawPanel();
+}
+
+function renderInputScene(sc) {
+  cur.afterRound = null;
+  appendStaticMsgs(document.getElementById("hgMsgList"), sc.msgs || []);
+  hideSkipAnim();
+  var panel = document.getElementById("hgPanel");
+  panel.innerHTML = '<div class="hg-prompt">' + esc(sc.prompt || "输入口令") + '</div>' +
+    '<div class="hg-input-row"><input type="text" id="hgInputBox" class="hg-input-ans" placeholder="' + esc(sc.placeholder || "在此输入口令…") + '" autocomplete="off">' +
+    '<button class="hg-next-btn" id="hgInputGo">发送口令</button></div>' +
+    '<div style="margin-top:6px;"><button class="hg-tb-btn" id="hgInputHintBtn" style="font-size:11px;padding:3px 8px;">💡 查看规则线索提示</button><span id="hgHintTxt" style="margin-left:8px;color:#ffcf7d;font-size:12px;"></span></div>' +
+    '<div id="hgInputErr" style="color:#ff8b8b;font-size:12px;margin-top:6px;line-height:1.5;"></div><div id="hgFbSlot"></div>';
+
+  var inp = document.getElementById("hgInputBox");
+  var done = false;
+  function showHint() { document.getElementById("hgHintTxt").textContent = sc.hint || "对照左侧对应规则编号的数字与措辞。"; }
+  document.getElementById("hgInputHintBtn").addEventListener("click", function() { showHint(); sfxTick(); });
+
+  function submit() {
+    if (done) return;
+    var raw = (inp.value || "").trim().toLowerCase();
+    if (!raw) { document.getElementById("hgInputErr").textContent = "请先输入内容再发送（不确定可点「查看规则线索提示」）。"; return; }
+    var norm = raw.replace(/\s+/g, "");
+    var ansList = sc.answers || [];
+    var ok = false;
+    for (var i = 0; i < ansList.length; i++) {
+      var a = String(ansList[i]).trim().toLowerCase().replace(/\s+/g, "");
+      if (norm === a) { ok = true; break; }
+    }
+    if (ok) {
+      done = true;
+      handleAnswer(sc, { ok: true, fb: (sc.why || "口令校验通过——窗口里的杂音消失了。") }, false);
+    } else {
+      cur.san = Math.max(0, cur.san - 1);
+      updateTop();
+      sfxScare();
+      var root = document.getElementById("hgRoot");
+      root.classList.remove("hg-glitch"); void root.offsetWidth; root.classList.add("hg-glitch");
+      showHint();
+      if (cur.san <= 0) {
+        done = true;
+        inp.disabled = true;
+        document.getElementById("hgInputErr").innerHTML = '口令错误——屏幕上的文字开始倒流。理智火苗归零。<div style="margin-top:6px;"><button class="hg-next-btn" id="hgInputDead">查看结果</button></div>';
+        document.getElementById("hgInputDead").addEventListener("click", function() { showGameOver(); });
+      } else {
+        document.getElementById("hgInputErr").textContent = "✖ 口令不对，理智火苗 -1（剩余 " + cur.san + "）。提示已自动展开，修改后再试（可留在本题重试直到答对或火苗耗尽）。";
+        inp.value = ""; inp.focus();
+      }
+    }
+  }
+  document.getElementById("hgInputGo").addEventListener("click", submit);
+  inp.addEventListener("keydown", function(e) { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+  setTimeout(function() { try { inp.focus(); } catch (e) {} }, 80);
 }
 
 function renderAnomalyScene(sc) {
