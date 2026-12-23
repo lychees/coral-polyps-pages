@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>雨林木风 XP · 珊瑚虫QQ 怀旧版</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -240,6 +241,48 @@ mark { background: #ffff00; color: #000; }
 .boot-sound-btn:hover { background: rgba(255,255,255,.25); }
 
 </style>
+
+<style>
+/* 手机移动端适配（XP 桌面 / 聊天 / 日历） */
+@media (max-width: 760px) {
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  #taskbar { width: 100% !important; }
+  #startBtn { padding: 0 10px 0 8px !important; font-size: 13px !important; flex: none; }
+  #taskBtns { overflow-x: auto !important; min-width: 0; }
+  .task-btn { min-width: 86px !important; max-width: 116px !important; flex: 0 0 auto; padding: 0 5px !important; }
+  #startMenu { width: calc(100vw - 8px) !important; left: 4px !important; }
+  #startMenu .sm-right { width: 124px !important; }
+  .win {
+    width: calc(100vw - 12px) !important;
+    max-width: calc(100vw - 12px) !important;
+    left: 6px !important;
+    top: 6px !important;
+    height: calc(100vh - 58px) !important;
+    height: calc(100dvh - 58px) !important;
+    max-height: calc(100dvh - 52px) !important;
+  }
+  .win-grip { display: none !important; }
+  .win-title { font-size: 13px; height: 32px; }
+  .win-btns button { min-width: 26px; height: 25px; }
+  .cc-side { display: none !important; }
+  .cc-left { width: 100% !important; flex: 1 !important; }
+  .cc-msg-area { font-size: 14px !important; padding: 6px 8px !important; }
+  .cc-imgs img { max-width: min(230px, 62vw) !important; }
+  .cc-quote { max-width: 86%; }
+  .cal-head { flex-wrap: wrap; gap: 4px; padding: 5px 6px; font-size: 11px; }
+  .cal-head input[type="month"] { width: 118px; font-size: 12px; }
+  .cal-body { flex-direction: column; overflow-y: auto !important; display: flex; }
+  .cal-left { width: 100% !important; flex: none; border-right: 0 !important; padding: 4px !important; }
+  .cal-right { flex: none !important; overflow: visible !important; min-height: 160px; }
+  .cal-day { min-height: 40px; font-size: 12px; }
+  .iv-bar { max-width: calc(100vw - 24px); overflow-x: auto; padding: 6px !important; bottom: 8px; }
+  .iv-bar .iv-tip { display: none; }
+  .iv-bar button { padding: 6px 10px !important; font-size: 14px !important; }
+  .desk-icon { width: 66px; }
+  .desk-icon .ic { font-size: 30px; }
+  #hgBtnRulesMobileHint { display: block; }
+}
+</style>
 </head>
 <body>
 <div id="wallpaper">
@@ -443,11 +486,11 @@ mark { background: #ffff00; color: #000; }
 })();
 </script>
 
-<link rel="stylesheet" href="game.css?v=1798058112">
-<script src="game_data.js?v=1798058112"></script>
-<script src="game.js?v=1798058112"></script>
-<script>window.PAGES_VER="1798058112";</script>
-<script src="boot_pages.js?v=1798058112"></script>
+<link rel="stylesheet" href="game.css?v=1798058440">
+<script src="game_data.js?v=1798058440"></script>
+<script src="game.js?v=1798058440"></script>
+<script>window.PAGES_VER="1798058440";</script>
+<script src="boot_pages.js?v=1798058440"></script>
 <script>
 (function() {
   function bind(id) {

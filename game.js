@@ -164,6 +164,7 @@ function ensureRoot() {
       '<div class="hg-brand">🌧 雨夜珊瑚虫 · 规则怪谈<span class="hg-badge" id="hgTopBadge">记忆回廊</span><span id="hgDevBadge"></span></div>' +
       '<div class="hg-topbar-right">' +
         '<div class="hg-san" id="hgSanBox" title="理智火苗：归零则本周记忆崩坏"><small>理智火苗</small>🔥🔥🔥</div>' +
+        '<button class="hg-tb-btn hg-m-only" id="hgBtnRules">📜 本关守则</button>' +
         '<button class="hg-tb-btn" id="hgBtnSound">♪ 声音:开</button>' +
         '<button class="hg-tb-btn" id="hgBtnMap">📅 记忆周表</button>' +
         '<button class="hg-tb-btn" id="hgBtnDesk">🖥 去桌面看已解锁记录</button>' +
@@ -171,15 +172,20 @@ function ensureRoot() {
       '</div>' +
     '</div>' +
     '<div class="hg-main" id="hgMain">' +
-      '<div class="hg-rules">' +
+      '<div class="hg-rules" id="hgRulesBox">' +
         '<div class="hg-rules-head" id="hgRuleHead">《深夜珊瑚虫使用守则》<small>点击规则可高亮对照 · 部分关卡附红字补充条款</small></div>' +
+        '<button class="hg-tb-btn hg-m-only" id="hgRulesClose" style="margin:8px 12px 2px 12px;padding:10px;font-size:14px;">收起守则，继续作答 ✕</button>' +
         '<div class="hg-rules-list" id="hgRuleList"></div>' +
         '<div class="hg-rednote" id="hgRedNote" style="display:none"></div>' +
       '</div>' +
+      '<div class="hg-rules-bd" id="hgRulesBackdrop"></div>' +
       '<div class="hg-stage" id="hgStage"></div>' +
     '</div>' +
     '<div id="hgModalSlot"></div>';
   document.body.appendChild(root);
+  document.getElementById("hgBtnRules").addEventListener("click", function() { toggleMobileRules(); sfxTick(); });
+  document.getElementById("hgRulesClose").addEventListener("click", function() { closeMobileRules(); sfxTick(); });
+  document.getElementById("hgRulesBackdrop").addEventListener("click", function() { closeMobileRules(); });
   document.getElementById("hgBtnSound").addEventListener("click", function() {
     setMuted(!muted);
     this.textContent = muted ? "♪ 声音:关" : "♪ 声音:开";
@@ -255,7 +261,23 @@ function closeModal() {
   var slot = document.getElementById("hgModalSlot");
   if (slot) slot.innerHTML = "";
 }
+function closeMobileRules() {
+  var b = document.getElementById("hgRulesBox"), bd = document.getElementById("hgRulesBackdrop");
+  if (b) b.classList.remove("hg-m-open");
+  if (bd) bd.classList.remove("show");
+}
+function openMobileRules() {
+  var b = document.getElementById("hgRulesBox"), bd = document.getElementById("hgRulesBackdrop");
+  if (b) b.classList.add("hg-m-open");
+  if (bd) bd.classList.add("show");
+}
+function toggleMobileRules() {
+  var b = document.getElementById("hgRulesBox");
+  if (b && b.classList.contains("hg-m-open")) closeMobileRules(); else openMobileRules();
+}
+
 function openModalHTML(html, dawn) {
+  closeMobileRules();
   ensureRoot();
   var slot = document.getElementById("hgModalSlot");
   slot.innerHTML = '<div class="hg-center-ov' + (dawn ? " hg-ending-dawn" : "") + '" style="position:absolute;">' + html + '</div>';
@@ -363,6 +385,7 @@ function showLevelIntro(w) {
     setMood(w.act);
     sfxTick();
     renderScene();
+    if (window.innerWidth <= 760) openMobileRules();
   });
   document.getElementById("hgIntroMap").addEventListener("click", function() { openLevelMap(); });
 }
@@ -1102,6 +1125,7 @@ function showFloatBtn() {
 }
 
 function exitToDesktop(monday) {
+  closeMobileRules();
   clearTimers();
   closeModal();
   var root = ensureRoot();

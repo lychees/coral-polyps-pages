@@ -7,6 +7,7 @@ if (!SELF.name) SELF.name = "我";
 var LS_SENT = "coralqq_sent_" + SELF.uin;
 
 var store = {};
+function isTouchLike() { return (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) || window.innerWidth <= 760; }
 try { store = JSON.parse(localStorage.getItem(LS_SENT) || "{}"); } catch (e) {}
 
 var convMap = {}, allConvs = [], byDate = {};
@@ -449,6 +450,7 @@ function openQQMain() {
       qqState.selId = item.dataset.cid;
       body.querySelectorAll(".tree-item").forEach(function(x) { x.classList.remove("sel"); });
       item.classList.add("sel");
+      if (isTouchLike()) openChat(item.dataset.cid);
     }
   });
   body.querySelector("#qqTree").addEventListener("dblclick", function(e) {
@@ -1081,6 +1083,7 @@ document.querySelectorAll("[data-open]").forEach(function(el) {
       e.stopPropagation();
       document.querySelectorAll(".desk-icon").forEach(function(x) { x.classList.remove("selected"); });
       el.classList.add("selected");
+      if (isTouchLike()) handleOpenAction(el.dataset.open);
     });
   } else {
     el.addEventListener("click", function() { handleOpenAction(el.dataset.open); document.getElementById("startMenu").style.display = "none"; });

@@ -292,3 +292,110 @@
   .hg-rules { width: 260px; }
   .hg-map-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* 移动端适配（游戏） */
+.hg-m-only { display: none !important; }
+.hg-rules-bd { display: none; }
+
+@media (max-width: 760px) {
+  html, body { overscroll-behavior: none; }
+  #hgRoot { height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; }
+  #hgRoot button, #hgGate button { touch-action: manipulation; -webkit-tap-highlight-color: rgba(255,207,107,.2); }
+  .hg-m-only { display: inline-block !important; }
+
+  .hg-topbar { height: auto; min-height: 64px; flex-wrap: wrap; padding: 5px 8px 4px; row-gap: 4px; }
+  .hg-topbar .hg-brand { font-size: 12.5px; width: 100%; display: flex; align-items: center; flex-wrap: wrap; }
+  .hg-topbar .hg-brand span.hg-badge { font-size: 10.5px; padding: 1px 6px; margin-left: 6px; }
+  .hg-topbar .hg-dev-badge { font-size: 10px; padding: 1px 5px; margin-left: 4px; }
+  .hg-topbar-right { width: 100%; overflow-x: auto; white-space: nowrap; gap: 5px; padding-bottom: 2px; }
+  .hg-san { font-size: 12px; margin-right: 2px; letter-spacing: 1px; }
+  .hg-san small { font-size: 10px; }
+  .hg-tb-btn { font-size: 11px; padding: 5px 8px; flex: none; }
+
+  .hg-main { flex-direction: column; padding: 8px; gap: 8px; overflow-y: auto; overflow-x: hidden; }
+  .hg-stage { flex: 1 0 auto; gap: 8px; }
+  .hg-scene-bar { font-size: 12px; padding: 0 2px; }
+
+  .hg-rules {
+    position: fixed; left: 6px; right: 6px; top: 6px; bottom: 6px; width: auto; z-index: 60;
+    display: none; max-height: none; border: 2px solid #c9b88f;
+    box-shadow: 0 12px 50px rgba(0,0,0,.8);
+  }
+  .hg-rules.hg-m-open { display: flex; }
+  .hg-rules-bd.show { display: block; position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 55; }
+  .hg-rules-head { font-size: 15px; padding: 12px 12px 8px; }
+  .hg-rules-list { font-size: 14px; line-height: 1.75; padding: 8px 12px; }
+  .hg-rule { padding: 8px 6px; margin-bottom: 5px; }
+  .hg-rednote { font-size: 13px; margin: 6px 12px 10px; padding: 10px; }
+
+  .hg-qqwin { flex: none; height: clamp(220px, 36dvh, 320px); min-height: 210px; }
+  .hg-qq-peer { padding: 6px 10px; }
+  .hg-qq-peer img { width: 34px; height: 34px; }
+  .hg-qq-peer .hg-p-name { font-size: 12.5px; }
+  .hg-qq-peer .hg-p-sub, .hg-qq-peer .hg-p-ip { font-size: 10.5px; }
+  .hg-msglist { padding: 8px 10px; min-height: 100px; }
+  .hg-m-bub { font-size: 14px; }
+  .hg-m-body { max-width: 82%; }
+
+  .hg-panel { padding: 10px 11px; }
+  .hg-prompt { font-size: 14px; line-height: 1.6; }
+  .hg-choices { gap: 8px; }
+  .hg-choice-btn { padding: 12px; font-size: 14px; min-height: 46px; line-height: 1.5; }
+  .hg-choice-btn .hk { display: none; }
+
+  .hg-pool-wrap { max-height: none; gap: 6px; }
+  .hg-pool-item { font-size: 13.5px; padding: 10px 12px; min-height: 44px; }
+  .hg-seq-chip { font-size: 12.5px; padding: 7px 9px; }
+  .hg-multi-list { max-height: none; gap: 6px; }
+  .hg-multi-opt { font-size: 13.5px; padding: 11px 12px; }
+
+  .hg-chunk { font-size: 15px; padding: 6px 8px; margin: 3px 4px 3px 0; }
+  .hg-ref-orig { font-size: 14px; padding: 8px 10px; }
+  .hg-input-ans { font-size: 16px; padding: 11px 12px; }
+  .hg-input-row .hg-next-btn { flex: none; padding: 11px 14px; font-size: 13px; }
+  .hg-anom-actions { flex-wrap: wrap; gap: 8px; }
+  .hg-anom-actions span { font-size: 12px; }
+
+  .hg-center-ov { padding: 8px; }
+  .hg-card-modal { width: 96vw; max-width: 96vw; padding: 15px 15px; max-height: 92dvh; }
+  .hg-card-modal h2 { font-size: 19px; letter-spacing: 1px; }
+  .hg-card-modal h3 { font-size: 13px; margin: 10px 0 5px; }
+  .hg-card-modal p { font-size: 13.5px; line-height: 1.75; }
+  .hg-modal-btns { flex-direction: column; gap: 8px; }
+  .hg-modal-btns button { width: 100% !important; padding: 11px 12px !important; font-size: 14px; text-align: center; }
+  .hg-map-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; }
+  .hg-wcard { padding: 8px 9px; }
+  .hg-wcard .w-t { font-size: 12px; }
+  .hg-wcard .w-view { display: block; padding: 4px 0 2px; font-size: 11.5px; }
+  .hg-kv { padding: 6px 9px; font-size: 11.5px; }
+  .hg-kv b { font-size: 14px; }
+
+  #hgGate .hg-gate-box { width: 94vw; max-height: 94dvh; overflow-y: auto; }
+  #hgGate .hg-gate-body { padding: 14px 13px 10px; }
+  #hgGate h2 { font-size: 19px; }
+  #hgGate .hg-sub { font-size: 11.5px; margin-bottom: 12px; }
+  #hgGate .hg-mode-card { padding: 11px 12px; }
+  #hgGate .hg-mode-card p { font-size: 12px; }
+  #hgGate .hg-btn-primary { width: 100%; text-align: center; padding: 12px; font-size: 15px; }
+  #hgGate .hg-btn-sec { margin-left: 0; margin-top: 8px; width: 100%; padding: 10px; text-align: center; }
+  #hgGate #pwInput { width: 100%; font-size: 16px; margin-bottom: 8px; padding: 10px; }
+  #hgGate #pwGo { width: 100%; margin-left: 0; padding: 10px; font-size: 14px; }
+
+  #hgFloatBtn { left: 8px; right: 8px; bottom: 48px; justify-content: space-between; font-size: 12px; flex-wrap: wrap; }
+  #hgFloatBtn button { padding: 7px 10px; font-size: 12px; }
+}
+
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 920px) {
+  .hg-topbar { flex-wrap: nowrap; min-height: 40px; height: 40px; }
+  .hg-topbar .hg-brand { width: auto; }
+  .hg-topbar-right { width: auto; }
+  .hg-main { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+  .hg-stage { min-width: 480px; }
+  .hg-qqwin { height: 100%; min-height: 150px; }
+}
+
+@media (max-width: 760px) {
+  .hg-main { position: static; z-index: auto; }
+  .hg-msg.sys .hg-m-body { flex: 1 1 auto; text-align: center; max-width: 94% !important; }
+  .hg-input-ans { font-size: 16px !important; }
+}
