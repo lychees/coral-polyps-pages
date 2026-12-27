@@ -1,0 +1,1 @@
+window.HG_GAME_KEY = "0948ce56e01a3bae0e96f2f28fea3e1f49573f8a27ae55ba33da4378f61602ae";
